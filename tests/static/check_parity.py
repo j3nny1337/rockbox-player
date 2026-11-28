@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Check that the iPod and Y2 Rockbox trees carry the same features.
+
+- files that must be identical in both trees
+- feature markers that must exist in both trees (functions, tags, strings)
+- the Y2 theme in themes/y2 is what tools/theme/build_y2_theme.sh makes from
+  the current iPod theme (so a theme edit can't be forgotten on one device)
+- intentional differences are listed in INTENTIONAL and printed for review
+"""
+import os
+import subprocess
+import sys
+import tempfile
+
+REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+
+
+def env():
+    out = subprocess.run(["zsh", "-c", f"source {REPO}/tools/env.sh; env"],
+                         capture_output=True, text=True, check=True).stdout
+    return dict(l.split("=", 1) for l in out.splitlines() if "=" in l)
+
+
+E = env()
+TREES = {"ipod": E["IPOD_TREE"], "y2": E["Y2_TREE"]}
+
+IDENTICAL = [
+    "apps/gui/skin_engine/skin_lyrics.c",
+    "apps/gui/skin_engine/skin_lyrics.h",
+]
+
+# (file, text) that must appear in both trees
+MARKERS = [
+    # lyrics, translations, text fitting
+    ("lib/skin_parser/tag_table.c", 'TAG(SKIN_TOKEN_LYRIC_LINE,           "yl", "|ii"'),
+    ("lib/skin_parser/tag_table.c", 'TAG(SKIN_TOKEN_LYRIC_WRAPPED,        "yw", "I|II"'),
+    ("lib/skin_parser/tag_table.c", 'TAG(SKIN_TOKEN_LYRIC_NEEDS_WRAP,     "yt", "IS|I"'),
+    ("lib/skin_parser/tag_table.c", 'TAG(SKIN_TOKEN_LYRIC_SINGLE,         "ye", "I|I"'),
+    ("lib/skin_parser/tag_table.c", 'TAG(SKIN_TOKEN_LYRICS_TRANSLATED,    "yx"'),
+    ("lib/skin_parser/tag_table.c", 'TAG(SKIN_TOKEN_TEXT_ELLIPSIZE,       "yd", "T"'),
+    ("lib/skin_parser/tag_table.c", 'TAG(SKIN_TOKEN_TEXT_FITS,            "yf", "TS"'),
+    ("lib/skin_parser/tag_table.c", 'TAG(SKIN_TOKEN_TEXT_ROW,             "yr", "TI"'),
+    ("lib/skin_parser/tag_table.c", 'TAG(SKIN_TOKEN_LYRICS_AVAILABLE,     "ya"'),
+    ("lib/skin_parser/tag_table.c", 'TAG(SKIN_TOKEN_LYRICS_VIEW,          "yv"'),
+    ("apps/gui/skin_engine/skin_tokens.c", "case SKIN_TOKEN_LYRIC_NEEDS_WRAP:"),
+    ("apps/gui/skin_engine/skin_tokens.c", "case SKIN_TOKEN_TEXT_ROW:"),
+    ("apps/SOURCES", "gui/skin_engine/skin_lyrics.c"),
+    ("apps/lang/english.lang", "LANG_TOGGLE_LYRICS_VIEW"),
+    ("apps/onplay.c", "skin_lyrics_toggle_view"),
+    # home screen cover flows
+    ("apps/root_menu.h", "GO_TO_PF_GENRES"),
+    ("apps/root_menu.c", '"pf:artists"'),
+    ("apps/root_menu.c", "ret == GO_TO_PREVIOUS ? GO_TO_ROOT : ret"),
+    # PictureFlow browse modes, genre table, themed track list
+    ("apps/plugins/pictureflow/pictureflow.c", "static int apply_browse_mode(void)"),
+    ("apps/plugins/pictureflow/pictureflow.c", "static int get_genre_table("),
+    ("apps/plugins/pictureflow/pictureflow.c", "don't trust a damaged file"),
+    ("apps/plugins/pictureflow/pictureflow.c", "static int run_track_list(void)"),
+    ("apps/plugins/pictureflow/pictureflow.c", "case ACTION_STD_MENU:   /* iPod: Menu goes back"),
+    ("apps/plugins/pictureflow/pictureflow.c", "track_list_ui_update"),
+    ("apps/plugins/pictureflow/pictureflow.c", "artists/genres without a picture never get one"),
+    ("apps/plugins/pictureflow/pictureflow.c", "PF_IMAGE_DIR"),
+    ("apps/plugins/pictureflow/pictureflow.c", "case PF_QUIT:"),
+    # skin diagnostics (--debugwps), used by the UI tests
+    ("apps/gui/skin_engine/skin_parser.c", "skin parse failed: %s line %d col %d"),
+    ("apps/gui/skin_engine/skin_parser.c", "skin: image failed to load"),
+    # simulator test hooks
+    ("firmware/target/hosted/sdl/button-sdl.c", "RB_SIM_CMDS"),
+    ("firmware/target/hosted/sdl/button-sdl.c", '"centrehold "'),
+    ("firmware/target/hosted/sdl/button-sdl.c", '"dbinit"'),
+    ("firmware/target/hosted/sdl/button-sdl.c", '"chord "'),
+    ("firmware/target/hosted/sdl/system-sdl.c", "sim_start_cmd_thread();"),
+]
+
+# Known, deliberate differences (printed so they stay visible)
+INTENTIONAL = [
+    "Lyrics toggle: iPod = Select+Play hotkey + Now Playing menu item (context_wps "
+    "setting); Y2 = first item of the long-Centre Now Playing menu (no free button).",
+    "PictureFlow art: Y2 prefers <album>.240x240.jpg (480x360 screen); iPod uses the "
+    "160px <album>.jpg. iPod also falls back to an image file when embedded art can't "
+    "be decoded (the Y2's PictureFlow doesn't read embedded art at all).",
+    "PictureFlow track list on the Y2: holding Centre opens the track menu (extra "
+    "key mapping); the iPod's standard list mapping (hold Select) already does.",
+    "Y2 only: settings_list hotkey table entry, configure/lcd-common simulator fixes "
+    "for macOS, first-album-name fix in its (older) PictureFlow.",
+    "Missing artist/genre picture: iPod shows Rockbox's '?' slide; the Y2 project "
+    "ships its own placeholder (a red 'S').",
+]
+
+
+def read(tree, f):
+    with open(os.path.join(tree, f), encoding="utf-8", errors="replace") as fh:
+        return fh.read()
+
+
+def main():
+    failed = 0
+
+    def report(ok, msg):
+        nonlocal failed
+        print(("PASS " if ok else "FAIL ") + msg)
+        failed += not ok
+
+    for f in IDENTICAL:
+        same = read(TREES["ipod"], f) == read(TREES["y2"], f)
+        report(same, f"identical in both trees: {f}")
+    for f, text in MARKERS:
+        for name, tree in TREES.items():
+            report(text in read(tree, f), f"[{name}] {f}: {text[:60]}")
+    # the untagged marker reset in the artist/genre slide lists (both trees)
+    for name, tree in TREES.items():
+        src = read(tree, "apps/plugins/pictureflow/pictureflow.c")
+        report("none of these slides is the \"untagged album\" entry" in src,
+               f"[{name}] browse views clear the untagged-album marker")
+
+    # Y2 theme is up to date with the iPod theme
+    with tempfile.TemporaryDirectory() as tmp:
+        r = subprocess.run(["zsh", "-c",
+                            f"source {REPO}/tools/env.sh; "
+                            f"$PY -I {REPO}/tools/theme/themescale.py $ADW_THEME {tmp} "
+                            f"adwaitapod_dark_simplified 1.5 "
+                            f"--wps {REPO}/themes/ipod/adwaitapod_dark_simplified.wps "
+                            "--sub '%St(backlight on button hold)::%St(battery display)' "
+                            "--sub 'setting,brightness)::setting,volume)'"],
+                           capture_output=True, text=True)
+        if r.returncode:
+            report(False, f"rebuild Y2 theme: {r.stderr.strip()[-300:]}")
+        else:
+            d = subprocess.run(["diff", "-rq", "-x", "*.fnt", "-x", "*.txt",
+                                os.path.join(tmp, ".rockbox"),
+                                os.path.join(REPO, "themes", "y2", ".rockbox")],
+                               capture_output=True, text=True)
+            report(d.returncode == 0 or not d.stdout.strip() or
+                   all("Only in" in l and ".fnt" in l for l in d.stdout.splitlines()),
+                   "themes/y2 matches a fresh build from the iPod theme"
+                   + ("" if d.returncode == 0 else f"\n{d.stdout.strip()[:600]}"))
+
+    print("\nIntentional differences:")
+    for line in INTENTIONAL:
+        print("  - " + line)
+    print("\nparity:", "all passed" if not failed else f"{failed} failed")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

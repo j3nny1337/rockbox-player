@@ -1,0 +1,390 @@
+#
+#
+#                              $?$?$?$?$∙
+#                              ?$?$?$?'
+#                              $?$?$'
+#                              ?$?'
+#                              $'
+#               '08080808080808∙:.:.:.;
+#                '0808080808080 ':.:.:.
+#                  '80808080808   '.:.;
+#                    '080808080     ':.
+#                      '8080808       `
+#                        '08080      
+#                          '808
+#                            '0
+#
+#                   adwaitapod - version 3.4
+#                         Dook  2023
+#                          CC-BY-SA
+#
+#                      changelog v3.0:
+#  Full Rebuild and Redesign. New Quickscreen, Lockscreen and Miniplayer. 
+#  Improved RAM usage, reduced total filesize. Added User Preference Settings,
+#  Always on Display, Homescreen Widgets and theme info in system.
+#
+#  (v) Check the wiki to find out more about extra Wallpapers & Fonts (v)
+#                     https://d00k.net/adw
+#-------------------------------------------------------------------  
+%Fl(3,27-Cantarell-Bold.fnt)
+%Fl(4,27-Cantarell-Regular.fnt)
+%Fl(5,99-Cantarell-Light.fnt,16)
+%Fl(7,225-Adwaitapod-Icons.fnt,2)
+%Fl(9,2-Cantarell-Regular.fnt,11)
+#--- Icons ---#
+%xl(HoldIcon,HoldStatus.bmp,3,1)
+%xl(SleepIcon,SleepStatus.bmp,3,1)
+%xl(SleepIconAOD,SleepStatusAOD.bmp,3,1)
+%xl(L,LoadingStatus.bmp,12)
+%xl(I,LoadingStatusAOD.bmp,12)
+%xl(BatteryIcon,BatteryStatus.bmp,12)
+%xl(ChargingIcon,ChargeStatus.bmp,11)
+%xl(BatteryIconAOD,BatteryStatusAOD.bmp,12)
+%xl(ChargingIconAOD,ChargeStatusAOD.bmp,11)
+%xl(ShuffleIcon,ShuffleStatus.bmp,2)
+%xl(RepeatIcon,RepeatStatus.bmp,5)
+%xl(VolumeIcons,VolumeIcons.bmp,4)
+%xl(HomeIcons,HomeIcons.bmp,6)
+#--- Miniplayer Elements ---#
+%xl(MiniPlayerMode,MiniPlayerMode.bmp,291,52,2)
+%xl(MiniPlayIcon,PlayIcon.bmp,4)
+%xl(TLoverlay,AlbumTL.bmp)
+%xl(TRoverlay,AlbumTR.bmp,162,0)
+%xl(BLoverlay,AlbumBL.bmp,0,162)
+%xl(BRoverlay,AlbumBR.bmp,162,162)
+%xl(RecordingButton,RecordingButton.bmp,2)
+%xl(RecBack,RecordingSlider.bmp)
+%xl(RecDisplays,RecordingDisplays.bmp,288,316)
+%xl(RecSliderEnd,SliderEnd.bmp)
+#--- Menu Overlays ---#
+%xl(LRounded,LabelEdgeLeft.bmp)
+%xl(RHalfWidthRound,LabelEdgeRight.bmp,256,0)
+%xl(RFullWidthRound,LabelEdgeRight2.bmp,462,0)
+#--- Quickscreen Items ---#
+%xl(ButtonEnd,QuickButtonEnd.bmp,2)
+%xl(ButtonLeft,QuickButtonLeft.bmp,166,0,2)
+%xl(ButtonRight,QuickButtonRight.bmp,166,0,2)
+%xl(ButtonUp,QuickButtonUp.bmp,166,0,2)
+%xl(ButtonDown,QuickButtonDown.bmp,166,0,2)
+%xl(Icons,QuickScreenIcons.bmp,15,16,2)
+%xl(BackButton,QuickBackButton.bmp,402,21)
+%xl(BatteryBackdrop,QuickBatteryBackdrop.bmp,21,21)
+%xl(SleepBackdrop,QuickSleepBackdrop.bmp,153,21)
+%xl(Slider,QuickSlider.bmp)
+%xl(SliderBack,QuickSliderBack.bmp)
+#--- UI Toolkit ---#
+%xl(BoxTop,BoxTop.bmp)
+%xl(BoxBottom,BoxBottom.bmp)
+%xl(BoxTopSmall,BoxTopSmall.bmp)
+%xl(BoxBottomSmall,BoxBottomSmall.bmp)
+%xl(RadioButton,RadioButton.bmp,2)
+%xl(LargeButtonLeft,LargeButtonLeft.bmp,2)
+%xl(LargeButtonRight,LargeButtonRight.bmp,163,0,2)
+%xl(LargeSliderBack,LargeSliderBackdrop.bmp)
+%xl(LargeSlider,LargeSliderTop.bmp)
+%xl(LargeSliderFallback,LargeSliderFallback.bmp)
+%xl(AlbumArtConfig,AlbumArtConfig.bmp,4)
+%xl(AdwaitaIcon,AdwaitaIcon.bmp)
+%xl(LockscreenStyle,LockscreenStyle.bmp)
+%xl(AODStyle,AlwaysOnDisplayStyle.bmp)
+%xl(WPSLockscreenStyle,WPSLockscreenConfig.bmp,5)
+%xl(ClockMinutes,Minutes.bmp,60)
+%xl(ClockHours,Hours.bmp,283,115,12)
+#--- Lockscreen Images ---#
+%xl(Lockscreen,Wallpaper.bmp)
+%xl(AODBackdrop,AODBackdrop.bmp)
+%xl(LockPlayIcon,NotifPlayIcon.bmp,2)
+%xl(NotificationMusic,NotifMusic.bmp,21,18)
+%xl(NotificationIcon,NotifIcons.bmp,33,25,4)
+%xl(NotificationBackdrop,Notification.bmp,24,225)
+#
+#------------ Background Layer ------------#
+%V(0,0,-,-,4)%VB
+%?if(%cs, =, 1)<%?mh<%?if(%St(battery display), =, off)<%dr(0,0,-,-,ffffff)%xd(AODBackdrop)|%xd(Lockscreen)%?mp<%?bp<|%?if(%bl, <=, 15)<%xd(NotificationBackdrop)>>|%xd(NotificationBackdrop)>>|%?mp<%xd(ClockHours,%cl)|%Cl(291,52,174,174)%Cd%?C<|%xd(MiniPlayerMode,1)>>>>
+%?if(%cs, =, 1)<%?mh<|%?mp<%?mm<%dr(285,300,187,48,424142)|%dr(285,300,187,48,3982e7)>%?ps<%dr(285,243,187,48,3982e7)|%dr(285,243,187,48,424142)>|>>>
+%?if(%cs, =, 21)<%xd(Lockscreen)%xd(NotificationBackdrop)>
+# Really weird bugs happen if drawn seperately. I don't know why, but this shit works so.
+%?if(%cs, =, 10)<%dr(0,0,-,-,313031)%xd(BackButton)%xd(BatteryBackdrop)%?bs<%xd(SleepBackdrop)>|%?and(%if(%cs, !=, 21),%if(%cs, !=, 10),%if(%cs, !=, 1))<%dr(0,0,-,36,313031)%dr(0,36,-,1,212021)>%?if(%cs, =, 1)<%?mh<|%dr(0,0,-,36,313031)%dr(0,36,-,1,212021)>>%?if(%cs, =, 3)<%xd(MiniPlayerMode,2)%dr(274,46,2,305,212021)%xd(RecDisplays)>>
+#--- Quickscreen Button Logic ---#
+%?if(%cs, =, 10)<%?and(%if(%St(qs left),=,shuffle),%if(%St(qs right),=,repeat),%if(%St(qs top),=,brightness),%if(%St(qs bottom),=,brightness))<%?ps<%dr(49,210,138,57,3982e7)|%dr(49,210,138,57,424142)>%?mm<%dr(49,282,138,57,424142)|%dr(49,282,138,57,3982e7)>%dr(276,210,138,57,3982e7)%dr(276,282,138,57,3982e7)>>
+#------------ Foreground Layer ------------#
+%V(0,0,-,42,4)
+#-- Screen Logic --#
+%?if(%cs, =, 1)<%?mh<|%VI(HalfWidth)%Vd(HalfWidth)%Vd(PageTitle)>>
+%?and(%if(%cs, !=, 21),%if(%cs, !=, 10),%if(%cs, !=, 3),%if(%cs, !=, 1),%if(%Lt, !=, %Sx(Volume Display)),%if(%Lt, !=, %Sx(Status Bar)),%if(%Lt, !=, %Sx(Battery Display)),%if(%Lt, !=, %Sx(Backlight on Hold)),%if(%Lt, !=, %Sx(Scroll Bar)))<%VI(FullWidth)%Vd(FullWidth)%Vd(PageTitle)>
+%?or(%if(%cs, =, 21),%if(%cs, =, 10),%and(%if(%cs, =, 1),%mh))<|%Vd(StatusBar)>
+%?if(%cs, =, 10)<%VI(Empty)>
+%?if(%cs, =, 21)<%VI(USB)>
+#- pick AOD or Lockscreen based on user choice -#
+%?if(%St(battery display), !=, off)<%?if(%cs, =, 1)<%?mh<%Vd(Lockscreen)%Vd(ScreenWipe)%?mp<%?bp<|%Vd(LowPower)>|%Vd(LockPlayer)>%?mp<|%Vd(LockMusic)|%Vd(LockMusic)|||||%Vd(LockRadio)>>>>
+%?if(%St(battery display), =, off)<%?if(%cs, =, 1)<%?mh<%Vd(AlwaysOnDisplay)%?mp<|%?pS(0.2)<%Vd(AODMusic)|%Vd(AODMusic)>||||||%Vd(AODRadio)|>>>>
+#- Don't display homescreen miniplayer when lockscreen on -#
+%?if(%cs, =, 1)<%?mh<|%Vd(ScrollReminder)%?mp<%Vd(HomescreenWidget)|%Vd(Miniplayer)%?mp<|%Vd(MiniMusic)|%Vd(MiniMusic)|||||%Vd(MiniRadio)>>>>
+%?if(%cs, =, 3)<%Vd(Record)%VI(HalfWidth)>
+%?if(%cs, =, 10)<%Vd(Quickscreen)%?and(%if(%St(qs left),=,shuffle),%if(%St(qs right),=,repeat),%if(%St(qs top),=,brightness),%if(%St(qs bottom),=,brightness))<%Vd(QuickButtons)|%VI(QuickDefault)>>
+%?if(%cs, =, 21)<%Vd(Lockscreen)%Vd(USB)>
+%?and(%if(%Lt, =, %Sx(Status Bar)),%if(%cs, =, 12))<%Lb(SecTextButtons,24,24)%Vd(SecTextConfig)%Vd(UserConfigTitle)>
+%?and(%if(%Lt, =, %Sx(Volume Display)),%if(%cs, =, 12))<%Lb(AlbumArtButtons,24,24)%Vd(AlbumArtConfig)%Vd(UserConfigTitle)>
+%?and(%if(%Lt, =, %Sx(Battery Display)),%if(%cs, =, 12))<%Lb(WPSLockscreenButton,24,24)%Vd(WPSLockscreenConfig)%Vd(UserConfigTitle)>
+%?and(%if(%Lt, =, %Sx(Backlight on Hold)),%if(%cs, =, 12))<%Lb(LockscreenButtons,24,24)%Vd(LockscreenConfig)%Vd(UserConfigTitle)>
+%?and(%if(%Lt, =, %Sx(Scroll Bar)),%if(%cs, =, 12))<%Lb(ScrollButtons,24,24)%Vd(ScrollBarConfig)%Vd(UserConfigTitle)>
+%?and(%if(%cs, =, 16),%if(%Lt, =, %Sx(System)))<%Vd(SysInfo)>
+#When song changes, refresh the lockscreen to avoid glitches#
+%?if(%cs, =, 1)<%?mh<%?pS(0.2)<%Vd(LockRefresh)>>>
+#Refresh lockscreen to show the battery notification#
+%?and(%if(%cs, =, 1),%if(%mh, =, h),%if(%mp, =, 1),%or(%and(%if(%bl, <=, 15),%if(%bp, !=, 1)),%if(%bl, =, 1)))<%Vd(LowPowerRefresh)>
+#
+# 13 offset to prevent OOB in Quickscreen.
+# without it, causes a crash on some devices.
+%Vi(Empty,270,0,132,91,9)%Vf(313031)
+%Vi(USB,0,0,1,1,9)
+%Vi(FullWidth,6,42,-6,-,-)
+%Vi(HalfWidth,6,42,262,-,-)
+%Vl(HalfWidth,274,46,2,305,-)%dr(0,0,-,-,4a494a)
+# Rounded corners look terrible with scrollbars, so work around em.
+# First part turns off rounded corners if our default font isnt used.
+%Vl(HalfWidth,6,42,262,312,-)%?if(%ss(3, 9, %St(font)), =, Cantarell)<%?if(%St(scrollbar),!=,left)<%xd(LRounded)>%?if(%St(scrollbar),!=,right)<%xd(RHalfWidthRound)>>
+%Vl(FullWidth,6,42,-6,312,-)%?if(%ss(3, 9, %St(font)), =, Cantarell)<%?if(%St(scrollbar),!=,left)<%xd(LRounded)>%?if(%St(scrollbar),!=,right)<%xd(RFullWidthRound)>>
+#
+#-- Tell the user to scroll when unlocking lockscreen --#
+%Vl(ScrollReminder,60,45,202,217,7)%Vf(3584e4)%alO
+%Vl(ScrollReminder,61,277,201,30,4)%Vf(BDBABD)%alScroll to Start
+#
+# Album Art causes SB bottom line to dissapear, use this as a fallback.
+%Vl(StatusBar,0,34,-,3,-)%dr(0,0,-,1,313031)%dr(0,1,-,2,212021)
+#
+%Vl(PageTitle,66,4,348,30,3)%s%ac%?cs<%?cf<%cH:%cM|%cl:%cM %cP>|%Lt>
+#
+%Vl(StatusBar,6,6,24,24,-)%?mh<%xd(HoldIcon,%mh)|%xd(SleepIcon,%bs)>
+%Vl(StatusBar,36,6,24,24,-)%?mh<%xd(SleepIcon,%bs)|>
+%Vl(StatusBar,454,6,21,24,-)%?bp<%xd(ChargingIcon,%bl)|%xd(BatteryIcon,%bl)>
+%Vl(StatusBar,424,6,24,24,-)
+%?lh<%t(0.1)%xd(La);%t(0.1)%xd(Lb);%t(0.1)%xd(Lc);%t(0.1)%xd(Ld);%t(0.1)%xd(Le);%t(0.1)%xd(Lf);%t(0.1)%xd(Lg);%t(0.1)%xd(Lh);%t(0.1)%xd(Li);%t(0.1)%xd(Lj);%t(0.1)%xd(Lk);%t(0.1)%xd(Ll)>
+#
+#------------ Homescreen Widgets ------------#
+#--- Date and Time
+%Vl(HomescreenWidget,283,42,195,33,4)%s%al%?if(%ss(0,7,%St(lang)), =, english)<%?cu<Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday>|%ca>
+#-- Select the correct date format depending on the country --#
+%Vl(HomescreenWidget,283,75,195,30,3)%s%al%?or(%if(%ss(0,7,%St(lang)), =, chinese),%if(%St(lang), =, magyar),%if(%St(lang), =, lietuviu),%if(%St(lang), =, japanese),%if(%St(lang), =, korean))<%cY %cb %ce|%?if(%St(lang), =, english-us)<%cb %ce %cY|%ce %cb %cY>>
+#
+%Vl(HomescreenWidget,283,115,60,60,-)%?if(%cM, =, 0)<%xd(ClockMinutes,60)|%xd(ClockMinutes,%cM)>
+#
+%Vl(HomescreenWidget,351,114,129,30,3)
+%?and(%if(%ck, <=,11),%if(%ck, >,4))<Morning|%?and(%if(%ck, <=,16),%if(%ck, >,11))<Afternoon|%?and(%if(%ck, <=,21),%if(%ck, >,16))<Evening|%?or(%if(%ck, <=,4),%if(%ck, >,20))<Night>>>>
+%Vl(HomescreenWidget,351,144,129,30,4)%al%?cf<%cH:%cM|%cl:%cM %cP>
+#--- Buttons and Sliders
+%Vl(HomescreenWidget,285,190,187,42,-)
+%?if(%pv, =, -90)<%xd(LargeSliderBack)|%?if(%pv, <=, -78)<%xd(LargeSliderFallback)%xd(LargeSliderBack)|%pv(0,0,187,42,LargeSlider.bmp,backdrop,LargeSliderBack,slider,LargeSlider)>>
+%Vl(HomescreenWidget,295,201,24,21,-)%?if(%pv, =, -90)<%xd(HomeIcons,1)|%xd(HomeIcons,2)>
+#
+%Vl(HomescreenWidget,285,243,187,48,-)%?ps<%dr(0,0,-,-,3982e7)%xd(LargeButtonLeft,2)%xd(LargeButtonRight,2)|%dr(0,0,-,-,424142)%xd(LargeButtonLeft,1)%xd(LargeButtonRight,1)>
+%Vl(HomescreenWidget,300,256,24,21,-)%xd(HomeIcons,%ps,2)
+%Vl(HomescreenWidget,333,252,115,28,3)%s%Sx(Shuffle)
+#
+%Vl(HomescreenWidget,285,300,187,48,-)%?mm<%dr(0,0,-,-,424142)%xd(LargeButtonLeft,1)%xd(LargeButtonRight,1)|%dr(0,0,-,-,3982e7)%xd(LargeButtonLeft,2)%xd(LargeButtonRight,2)>
+%Vl(HomescreenWidget,300,313,24,21,-)%?mm<%xd(HomeIcons,5)|%xd(HomeIcons,6)>
+%Vl(HomescreenWidget,333,309,115,28,3)%s%Sx(Repeat)
+#
+#---- Miniplayer ----#
+%Vl(Miniplayer,291,52,174,174,-)
+%?if(%St(volume display), =, graphic)<%?C<%xd(TLoverlay)%xd(TRoverlay)%xd(BLoverlay)%xd(BRoverlay)>>
+#
+%Vl(MiniMusic,280,234,195,30,3)%s%ac%?it<%it|%fn>
+%Vl(MiniMusic,280,262,195,33,4)
+%s%ac%?it<%?if(%St(statusbar), =,off)<%t(6)%ia;%t(6)%id;%t(0)>%?if(%St(statusbar), =,top)<%id>%?if(%St(statusbar), =,bottom)<%ia>|%d(1)>
+#
+%Vl(MiniRadio,280,234,195,30,3)%ac%s%?tm<%?tx<%ty|FM Radio>|%Tn>
+%Vl(MiniRadio,280,262,195,33,4)%ac%s%?tx<%tz|adwaitapod>
+#
+%Vl(MiniMusic,292,315,24,21,-)%xd(ShuffleIcon,%ps)
+%Vl(MiniMusic,439,315,26,24,-)%xd(RepeatIcon,%mm)
+%Vl(Miniplayer,333,303,90,45,-)
+%?mp<|%xd(MiniPlayIcon,1)|%xd(MiniPlayIcon,2)|||||%xd(MiniPlayIcon,1)|%xd(MiniPlayIcon,2)>
+#
+#------------ Lockscreen Layer ------------#
+%Vl(ScreenWipe,0,0,-,-,-)
+%Vl(LockRefresh,6,45,262,310,-)
+%Vl(Lockscreen,6,6,24,24,-)%xd(SleepIcon,%bs)
+%Vl(Lockscreen,454,6,21,24,-)%?bp<%xd(ChargingIcon,%bl)|%xd(BatteryIcon,%bl)>
+%Vl(Lockscreen,424,6,24,24,-)
+%?lh<%t(0.1)%xd(La);%t(0.1)%xd(Lb);%t(0.1)%xd(Lc);%t(0.1)%xd(Ld);%t(0.1)%xd(Le);%t(0.1)%xd(Lf);%t(0.1)%xd(Lg);%t(0.1)%xd(Lh);%t(0.1)%xd(Li);%t(0.1)%xd(Lj);%t(0.1)%xd(Lk);%t(0.1)%xd(Ll)>
+#
+%Vl(Lockscreen,0,48,-,82,5)%ac%?cf<%cH:%cM|%cl:%cM %cP>
+%Vl(Lockscreen,0,151,-,30,4)%ac%?if(%ss(0,7,%St(lang)), =, english)<%?cu<Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday>|%ca> %?or(%if(%ss(0,7,%St(lang)), =, chinese),%if(%St(lang), =, magyar),%if(%St(lang), =, lietuviu),%if(%St(lang), =, japanese),%if(%St(lang), =, korean))<%cb %cd|%?if(%St(lang), =, english-us)<%cb %cd|%cd %cb>>
+#
+#---Notification---#
+%Vl(LockPlayer,24,225,432,112,-)%xd(NotificationMusic)
+%Vl(LockMusic,139,244,237,30,3)%s%al%?it<%it|%fn>
+%Vl(LockMusic,139,274,237,33,4)
+%s%al%?it<%?if(%St(statusbar), =,off)<%t(6)%ia;%t(6)%id;%t(0)>%?if(%St(statusbar), =,top)<%id>%?if(%St(statusbar), =,bottom)<%ia>|%d(1)>
+#
+%Vl(LockRadio,139,244,237,30,3)%al%s%?tm<%?tx<%ty|FM Radio>|%Tn>
+%Vl(LockRadio,139,274,237,33,4)%al%s%?tx<%tz|adwaitapod>
+%Vl(LockPlayer,391,270,18,21,-)%?mp<|%xd(LockPlayIcon,1)|%xd(LockPlayIcon,2)|||||%xd(LockPlayIcon,1)|%xd(LockPlayIcon,2)>
+#
+#---Low Battery Notification---#
+%Vl(LowPowerRefresh,24,225,432,112,-)
+%Vl(LowPower,24,225,97,94,-)
+%?and(%if(%bl, <=, 15),%if(%bl, >, 5))<%xd(NotificationIcon,2)>%?and(%if(%bl, <=, 5),%if(%bl, >, 1))<%xd(NotificationIcon,3)>%?if(%bl, <=, 1)<%xd(NotificationIcon,4)>
+%Vl(LowPower,139,244,284,30,3)
+%al%?and(%if(%bl, <=, 15),%if(%bl, >, 5))<Battery Low>%?and(%if(%bl, <=, 5),%if(%bl, >, 1))<Battery Almost Empty>%?if(%bl, <=, 1)<Battery is Empty>
+%Vl(LowPower,139,274,284,33,4)
+%al%?and(%if(%bl, <=, 15),%if(%bl, >, 5))<%bl%% battery remaining>%?and(%if(%bl, <=, 5),%if(%bl, >, 1))<It's time to plug in your iPod>%?if(%bl, <=, 1)<iPod is about to shutdown>
+#
+#---USB Notification---#
+%Vl(USB,24,225,97,94,-)%xd(NotificationIcon,1)
+%Vl(USB,139,244,284,30,3)%alConnected to USB
+%Vl(USB,139,274,284,33,4)%alEject before disconnecting
+#
+#------------ Always on Display ------------#
+%Vl(AlwaysOnDisplay,0,0,-,-,-)
+%Vl(AlwaysOnDisplay,6,6,24,24,-)%xd(SleepIconAOD,%bs)
+%Vl(AlwaysOnDisplay,396,6,21,24,-)%Vf(000000)%?bp<%xd(ChargingIconAOD,%bl)|%xd(BatteryIconAOD,%bl)>
+%Vl(AlwaysOnDisplay,420,4,54,26,3)%Vf(000000)
+%?or(%if(%bl, <, 22),%if(%bl, =, 31),%if(%bl, =, 41),%if(%bl, =, 51),%if(%bl, =, 61),%if(%bl, =, 71),%if(%bl, =, 81),%if(%bl, =, 91))<%ac|%al>%?if(%bl, =, 100)<CGD|%bl%%>
+#
+%Vl(AlwaysOnDisplay,366,6,24,24,-)
+%?lh<%t(0.1)%xd(Ia);%t(0.1)%xd(Ib);%t(0.1)%xd(Ic);%t(0.1)%xd(Id);%t(0.1)%xd(Ie);%t(0.1)%xd(If);%t(0.1)%xd(Ig);%t(0.1)%xd(Ih);%t(0.1)%xd(Ii);%t(0.1)%xd(Ij);%t(0.1)%xd(Ik);%t(0.1)%xd(Il)>
+#
+%Vl(AlwaysOnDisplay,0,48,-,82,5)%Vf(000000)%ac%?cf<%cH:%cM|%cl:%cM %cP>
+%Vl(AlwaysOnDisplay,0,151,-,30,4)%Vf(000000)%ac%?if(%ss(0,7,%St(lang)), =, english)<%?cu<Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday>|%ca> %?or(%if(%ss(0,7,%St(lang)), =, chinese),%if(%St(lang), =, magyar),%if(%St(lang), =, lietuviu),%if(%St(lang), =, japanese),%if(%St(lang), =, korean))<%cb %cd|%?if(%St(lang), =, english-us)<%cb %cd|%cd %cb>>
+#
+%Vl(AODMusic,15,244,-15,30,3)%Vf(000000)%s%ac%?it<%it|%fn>
+%Vl(AODMusic,15,274,-15,33,4)%Vf(000000)
+%s%ac%?it<%?if(%St(statusbar), =,off)<%t(6)%ia;%t(6)%id>%?if(%St(statusbar), =,top)<%id>%?if(%St(statusbar), =,bottom)<%ia>|%d(1)>
+#
+%Vl(AODRadio,15,244,-15,30,3)%Vf(000000)%ac%s%?tm<%?tx<%ty|FM Radio>|%Tn>
+%Vl(AODRadio,15,274,-15,33,4)%Vf(000000)%ac%s%?tx<%tz|adwaitapod>
+#
+#------------ Quickscreen Layer ------------#
+%Vl(Quickscreen,39,34,21,24,-)
+%?bp<%xd(ChargingIcon,%bl)|%xd(BatteryIcon,%bl)>
+#
+%Vl(Quickscreen,63,33,54,25,3)
+%?or(%if(%bl, <, 22),%if(%bl, =, 31),%if(%bl, =, 41),%if(%bl, =, 51),%if(%bl, =, 61),%if(%bl, =, 71),%if(%bl, =, 81),%if(%bl, =, 91))<%ac|%al>%?if(%bl, =, 100)<CGD|%bl%%>
+%Vl(Quickscreen,150,36,24,24,-)%?bs<|%?mh<%xd(HoldIcon,%mh)>>
+#
+%Vl(Quickscreen,168,36,21,22,-)%xd(SleepIcon,%bs)
+%Vl(Quickscreen,195,33,64,25,3)
+%al%?if(%ss(0, 2, %bs, number), >, 9)<%al%ss(0,5,%bs)|%al%ss(0,4,%bs)>
+%Vl(Quickscreen,282,36,24,24,-)%?bs<%?mh<%xd(HoldIcon,%mh)>>
+#
+#Sliders
+%Vl(Quickscreen,33,102,24,21,-)
+%?if(%pv, =, -90)<%xd(VolumeIcons,1)>
+%?and(%if(%pv, <=, -60),%if(%pv, >, -90))<%xd(VolumeIcons,2)>
+%?and(%if(%pv, <=, -30),%if(%pv, >, -60))<%xd(VolumeIcons,3)>
+%?if(%pv, >, -30)<%xd(VolumeIcons,4)>
+%Vl(Quickscreen,78,102,363,21,-)%pv(0,0,363,21,Slider.bmp,slider,Slider,backdrop,SliderBack)
+%Vl(Quickscreen,16,142,39,41,-)%xd(Icons,1)
+%Vl(Quickscreen,78,160,363,21,-)%St(0,0,363,21,Slider.bmp,slider,Slider,backdrop,SliderBack,setting,volume)
+#--- Default Quickscreen ---#
+%Vi(QuickDefault,4,210,-5,129,3)
+#
+#--- Experimental Custom Buttons ---#
+#-- Left --#
+%Vl(QuickButtons,21,210,211,57,-)
+%?ps<%dr(0,0,-,-,3982e7)%xd(ButtonEnd,2)%xd(ButtonLeft,2)|%dr(0,0,-,-,424142)%xd(ButtonEnd,1)%xd(ButtonLeft,1)>
+%Vl(QuickButtons,36,228,24,21,-)%xd(HomeIcons,%ps,2)
+%Vl(QuickButtons,67,223,120,29,3)%s%?ps<%Sx(Shuffle)|%Sx(Shuffle)>
+#-- Right --#
+%Vl(QuickButtons,21,282,211,57,-)
+%?mm<%xd(ButtonEnd,1)%xd(ButtonRight,1)|%xd(ButtonEnd,2)%xd(ButtonRight,2)>%?mm<%dr(0,0,-,-,424142)|%dr(0,0,-,-,3982e7)>
+%Vl(QuickButtons,36,300,24,21,-)%?mm<%xd(HomeIcons,5)|%xd(HomeIcons,6)>
+%Vl(QuickButtons,67,295,120,29,3)%s%Sx(Repeat) %?mm<|%Sx(All)|%Sx(One)|%Sx(Shuffle)|%Sx(A-B)>
+#-- Up --#
+%Vl(QuickButtons,247,210,212,57,-)%xd(Icons,2)%xd(ButtonEnd,2)%xd(ButtonUp,2)%dr(0,0,-,-,3982e7)
+%Vl(QuickButtons,294,223,120,29,3)%Sx(Brightness)
+#-- Down --#
+%Vl(QuickButtons,247,282,212,57,-)%xd(Icons,2)%xd(ButtonEnd,2)%xd(ButtonDown,2)%dr(0,0,-,-,3982e7)
+%Vl(QuickButtons,294,295,120,29,3)%Sx(Brightness)
+#
+#------------ Recording Screen Layer ------------#
+%Vl(Record,66,4,348,30,3)%ac%Sx(Recording)
+%Vl(Record,291,219,45,45,-)%?if(%mp, =, 6)<%xd(RecordingButton,1)|%xd(RecordingButton,2)>
+%Vl(Record,345,226,-,30,3)%al%Rh:%Rn:%Rs
+%Vl(Record,288,316,82,30,3)%ac%?Re<PCM|Aiff|Wav|MP3>
+%Vl(Record,385,316,83,30,3)%ac%?Rf<16|48|32|48|44|32|24|22|16|12|11|8>kHz
+%Vl(Record,300,277,150,21,-)%pR(0,0,150,21,Slider.bmp,backdrop,RecBack,slider,RecSliderEnd)
+#
+#------------ User Config UI ------------#
+%Vl(UserConfigTitle,66,4,348,30,3)%acPreferences
+#
+%Vl(SecTextConfig,18,52,-18,30,3)%VB%al%Sx(Music) Secondary Text %Sx(Settings)
+%Vl(SecTextConfig,18,85,-18,30,4)%VB%Vf(bdbabd)%alSets what information the player shows.
+%Vl(SecTextConfig,18,115,-18,30,4)%VB%Vf(bdbabd)%alThis affects all cases of music players.
+%Vl(SecTextConfig,18,157,444,174,-)%VB%Vb(393839)%xd(BoxTop)
+%dr(0,15,1,-,212021)%dr(442,15,2,-,212021)
+%dr(0,58,-,2,212021)%dr(0,114,-,1,212021)
+%Vl(SecTextConfig,18,316,444,30,-)%VB%Vb(393839)%xd(BoxBottom)
+%Vl(SecTextButtons,28,130,24,24,-)%?if(%LR,=,1)<%?Lc<%xd(RadioButton,2)|%xd(RadioButton,1)>>
+%Vl(SecTextConfig,72,169,-30,30,4)%VB%Vb(393839)%al%Sx(Album) %Sx(Title) and %Sx(Artist) Name
+%Vl(SecTextButtons,28,163,24,24,-)%?if(%LR,=,2)<%?Lc<%xd(RadioButton,2)|%xd(RadioButton,1)>>
+%Vl(SecTextConfig,72,226,330,30,4)%VB%Vb(393839)%al%Sx(Album) %Sx(Title)
+%Vl(SecTextButtons,28,196,24,24,-)%?if(%LR,=,3)<%?Lc<%xd(RadioButton,2)|%xd(RadioButton,1)>>
+%Vl(SecTextConfig,72,283,330,30,4)%VB%Vb(393839)%al%Sx(Artist) Name
+#
+%Vl(AlbumArtConfig,18,52,-18,30,3)%VB%al%Sx(Album) Art %Sx(Settings)
+%Vl(AlbumArtConfig,18,85,-18,30,4)%VB%Vf(bdbabd)%alSets album art corners to be round or not.
+%Vl(AlbumArtConfig,18,115,-18,30,4)%VB%Vf(bdbabd)%alThis affects all uses of album art.
+%Vl(AlbumArtConfig,18,157,444,159,-)%VB%Vb(393839)%xd(BoxTop)
+%dr(0,15,1,-,212021)%dr(442,15,2,-,212021)%dr(220,15,2,-,212021)
+%Vl(AlbumArtConfig,18,316,444,30,-)%VB%Vb(393839)%xd(BoxBottom)
+%Vl(AlbumArtButtons,25,127,24,24,-)%?if(%LR,=,1)<%?Lc<%xd(RadioButton,2)|%xd(RadioButton,1)>>
+%Vl(AlbumArtConfig,69,166,112,30,4)%VB%Vb(393839)%alRounded
+%Vl(AlbumArtButtons,246,103,24,24,-)%?if(%LR,=,2)<%?Lc<%xd(RadioButton,2)|%xd(RadioButton,1)>>
+%Vl(AlbumArtConfig,289,166,113,30,4)%VB%Vb(393839)%alSquared
+%Vl(AlbumArtConfig,60,208,135,102,-)%VB%?if(%St(wps), =, adwaitapod_dark_simplified)<%xd(AlbumArtConfig,3)|%xd(AlbumArtConfig,1)>
+%Vl(AlbumArtConfig,285,208,135,102,-)%VB%?if(%St(wps), =, adwaitapod_dark_simplified)<%xd(AlbumArtConfig,4)|%xd(AlbumArtConfig,2)>
+#
+%Vl(WPSLockscreenConfig,18,52,-18,30,3)%VB%al%Sx(While Playing Screen) %Sx(Settings)
+%Vl(WPSLockscreenConfig,18,85,-6,30,4)%VB%Vf(bdbabd)%alShow a Lockscreen in players when on hold.
+%Vl(WPSLockscreenConfig,18,115,-18,30,4)%VB%Vf(bdbabd)%alThis affects the Radio and Music players
+%Vl(WPSLockscreenConfig,18,157,444,159,-)%VB%Vb(393839)%xd(BoxTop)
+%dr(0,15,1,-,212021)%dr(442,15,2,-,212021)%dr(220,15,2,-,212021)
+%Vl(WPSLockscreenConfig,18,316,444,30,-)%VB%Vb(393839)%xd(BoxBottom)
+%Vl(WPSLockscreenButton,22,123,24,24,-)%?if(%LR,=,1)<%?Lc<%xd(RadioButton,2)|%xd(RadioButton,1)>>
+%Vl(WPSLockscreenConfig,66,162,150,30,4)%VB%Vb(393839)%alLockscreen
+%Vl(WPSLockscreenButton,243,99,24,24,-)%?if(%LR,=,2)<%?Lc<%xd(RadioButton,2)|%xd(RadioButton,1)>>
+%Vl(WPSLockscreenConfig,286,162,165,30,4)%VB%Vb(393839)%alNo Lockscreen
+%Vl(WPSLockscreenConfig,60,208,135,102,-)%VB%xd(WPSLockscreenStyle,1)
+%Vl(WPSLockscreenConfig,285,208,135,102,-)%VB
+%?if(%St(wps), =, adwaitapod_dark_simplified)<%?if(%St(volume display), =, graphic)<%xd(WPSLockscreenStyle,4)|%xd(WPSLockscreenStyle,5)>|%?if(%St(volume display), =, graphic)<%xd(WPSLockscreenStyle,2)|%xd(WPSLockscreenStyle,3)>>
+#
+%Vl(LockscreenConfig,18,52,-18,30,3)%VB%al%Sx(Backlight on Hold)/Lockscreen Style
+%Vl(LockscreenConfig,18,85,-18,33,4)%VB%Vf(bdbabd)%alUse a Lockscreen or Always on Display
+%Vl(LockscreenConfig,18,127,444,197,-)%VB%Vb(393839)%xd(BoxTop)
+%dr(0,15,1,-,212021)%dr(442,15,2,-,212021)%dr(220,15,2,-,212021)
+%Vl(LockscreenConfig,18,324,444,30,-)%VB%Vb(393839)%xd(BoxBottom)
+%Vl(LockscreenConfig,36,133,127,30,4)%VB%Vb(393839)%alLockscreen
+%Vl(LockscreenButtons,28,204,24,24,-)%?or(%if(%LN,=,1),%if(%LN,=,3))<%?Lc<%xd(RadioButton,2)|%xd(RadioButton,1)>>
+%Vl(LockscreenConfig,73,244,90,30,4)%VB%Vb(393839)%al%Sx(Normal)
+%Vl(LockscreenConfig,72,292,90,30,4)%VB%Vb(393839)%al%Sx(On)
+%Vl(LockscreenConfig,36,174,187,60,-)%VB%xd(LockscreenStyle)
+%Vl(LockscreenConfig,255,133,-30,30,4)%VB%Vb(393839)%alAlways on Display
+%Vl(LockscreenButtons,249,180,24,24,-)%?if(%LR,=,2)<%?Lc<%xd(RadioButton,2)|%xd(RadioButton,1)>>
+%Vl(LockscreenConfig,289,244,90,30,4)%VB%Vb(393839)%al%Sx(Off)
+%Vl(LockscreenConfig,256,174,188,60,-)%VB%xd(AODStyle)
+#
+%Vl(ScrollBarConfig,18,52,-18,30,3)%VB%al%Sx(Scroll Bar) %Sx(Settings)
+%Vl(ScrollBarConfig,18,85,-18,33,4)%VB%Vf(bdbabd)%alSet the %Sx(Scroll Bar Position).
+%Vl(ScrollBarConfig,18,115,-18,33,4)%VB%Vf(bdbabd)%alToggles rounded corners on set side.
+%Vl(ScrollBarConfig,18,157,444,174,-)%VB%Vb(393839%xd(BoxTop)
+%dr(0,15,1,-,212021)%dr(442,15,2,-,212021)
+%dr(0,58,-,2,212021)%dr(0,114,-,1,212021)
+%Vl(ScrollBarConfig,18,316,444,30,-)%VB%Vb(393839)%xd(BoxBottom)
+%Vl(ScrollButtons,28,130,24,24,-)%?if(%LR,=,1)<%?Lc<%xd(RadioButton,2)|%xd(RadioButton,1)>>
+%Vl(ScrollBarConfig,72,169,-30,33,4)%VB%Vb(393839)%al%Sx(Off)
+%Vl(ScrollButtons,28,163,24,24,-)%?if(%LR,=,2)<%?Lc<%xd(RadioButton,2)|%xd(RadioButton,1)>>
+%Vl(ScrollBarConfig,72,226,330,33,4)%VB%Vb(393839)%al%Sx(Left)
+%Vl(ScrollButtons,28,196,24,24,-)%?if(%LR,=,3)<%?Lc<%xd(RadioButton,2)|%xd(RadioButton,1)>>
+%Vl(ScrollBarConfig,72,283,330,33,4)%VB%Vb(393839)%al%Sx(Right)
+#
+#------------ System Info Screen ------------#
+%Vl(SysInfo,18,241,97,98,-)%VB%xd(AdwaitaIcon)
+%Vl(SysInfo,132,235,330,95,-)%VB%Vb(393839)%xd(BoxTopSmall)%dr(0,15,1,-,212021)%dr(0,54,-,1,212021)%dr(328,15,2,-,212021)
+%Vl(SysInfo,147,246,87,33,4)%VB%Vb(393839)Theme
+%Vl(SysInfo,241,246,209,33,4)%VB%Vb(393839)%Vf(BDBABD)%aradwaitapod dark
+%Vl(SysInfo,147,300,87,33,4)%VB%Vb(393839)%Sx(Version)
+%Vl(SysInfo,240,300,202,33,4)%VB%Vb(393839)%Vf(BDBABD)%arsimplified 3.4
+%Vl(SysInfo,132,330,330,30,4)%VB%Vb(393839)%xd(BoxBottomSmall))
