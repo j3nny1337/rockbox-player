@@ -89,8 +89,7 @@ class Sim:
             for f in os.listdir(codecs):
                 if f.endswith(".codec"):
                     shutil.copy(os.path.join(codecs, f), os.path.join(rb, "codecs"))
-        shutil.copy(os.path.join(REPO, "config", f"{self.device}.cfg"),
-                    os.path.join(rb, "config.cfg"))
+        self.write_config()
         fx = fixtures or os.path.join(WORK, "fixtures")
         if not os.path.isdir(os.path.join(fx, "Music")):
             subprocess.run([sys.executable, "-I", os.path.join(REPO, "tests", "fixtures",
@@ -99,6 +98,21 @@ class Sim:
         clone(os.path.join(fx, "Music"), os.path.join(self.root, "Music"))
         clone(os.path.join(fx, ".rockbox", "pictureflow"), os.path.join(rb, "pictureflow"))
         self.build_database()
+
+    def write_config(self):
+        """iPod: config/ipod.cfg. Y2: the config.cfg the firmware ships
+        (tools/y2fw/device_config.py), with the storage paths of the test disk
+        and auto update off (the first_boot scenario turns it on)."""
+        dst = os.path.join(self.root, ".rockbox", "config.cfg")
+        if self.device == "ipod":
+            shutil.copy(os.path.join(REPO, "config", "ipod.cfg"), dst)
+            return
+        sys.path.insert(0, os.path.join(REPO, "tools", "y2fw"))
+        import device_config
+        text = device_config.build(env("Y2_TREE"), os.path.join(REPO, "config", "y2.cfg"),
+                                   {"database scan paths": "/Music", "start directory": "/Music/",
+                                    "tagcache_autoupdate": "off"})
+        open(dst, "w", encoding="utf-8").write(text)
 
     def build_database(self):
         """Settings > Database > Initialize Now (via the pipe's dbinit), then a
@@ -133,8 +147,7 @@ class Sim:
     def reset_state(self):
         """Forget settings changes, resume position, PictureFlow position."""
         rb = os.path.join(self.root, ".rockbox")
-        shutil.copy(os.path.join(REPO, "config", f"{self.device}.cfg"),
-                    os.path.join(rb, "config.cfg"))
+        self.write_config()
         for f in ("nvram.bin", ".playlist_control", "most-recent.bmark",
                   "rocks/demos/pictureflow.cfg"):
             p = os.path.join(rb, f)

@@ -69,6 +69,28 @@ def play_from_tracklist(sim, n_down=0):
     sim.press(*(["down"] * 5), "select", wait=2500)     # Now Playing
 
 
+def fresh_player(sim):
+    """A new player: no database and no cover-flow caches, auto update on. The
+    first build must start and commit by itself, without a restart."""
+    sim.stop()
+    rb = os.path.join(sim.root, ".rockbox")
+    for d, _, fs in os.walk(rb):
+        for f in fs:
+            if f.startswith("database") and f.endswith(".tcd") or \
+               f.endswith(".pfraw") or f.startswith("pictureflow_") and f.endswith(".idx"):
+                os.remove(os.path.join(d, f))
+    with open(os.path.join(rb, "config.cfg"), "a") as cfg:
+        cfg.write("\ntagcache_autoupdate: on\n")
+    sim.start()
+    idx = os.path.join(rb, "database_idx.tcd")
+    deadline = time.time() + 60
+    while time.time() < deadline and not os.path.exists(idx):
+        time.sleep(0.5)
+    sim.first_build_ok = os.path.exists(idx) and not os.path.exists(
+        os.path.join(rb, "database_tmp.tcd"))
+    time.sleep(2)
+
+
 # Each scenario: list of steps.  A step is a callable(sim) or ("shot", name, [mask keys]).
 def scenarios():
     return {
@@ -152,6 +174,14 @@ def scenarios():
             lambda s: play_from_tracklist(s, 0),
             ("shot", "wps_long_titles", ["wps_time"]),
         ],
+        # last: it rebuilds the database (same content) and the cover caches
+        "first_boot": [
+            fresh_player,
+            ("expect", "database built and committed on first boot, no restart",
+             lambda s: getattr(s, "first_build_ok", False)),
+            lambda s: to_album(s, 0),
+            ("shot", "albums_first", []),           # same reference as "albums"
+        ],
     }
 
 
@@ -208,6 +238,11 @@ def run(device, names, update, keep, setup):
                 step(sim)
                 continue
             kind = step[0]
+            if kind == "expect":
+                ok = bool(step[2](sim))
+                results.append((f"{name}: {step[1]}", ok, ""))
+                ok_all &= ok
+                continue
             if kind == "expect_log":
                 ok = step[1] in sim.log_text()
                 results.append((f"{name}: log has '{step[1]}'", ok, ""))

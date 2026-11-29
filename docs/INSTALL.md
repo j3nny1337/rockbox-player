@@ -16,22 +16,47 @@
 
 ## Innioasis Y2
 
-1. Build the Android app from `$Y2_TREE` (Android NDK r10e; see the Y2-Rockbox
-   project's tools) and swap it into their published system image. Only flash
-   through their guarded updater; keep a stock 3.1.7 package for recovery.
-2. Copy `themes/y2/.rockbox` (after `tools/theme/build_y2_fonts.sh`) into the
-   Y2's `.rockbox` folder, merging — never replace the whole folder.
-3. Copy `$RB_DATA/pictureflow/` to `/.rockbox/pictureflow/`.
-4. Apply `config/y2.cfg` (`album art: prefer image file` picks `<album>.240x240.jpg`).
-5. Initialize the database (Settings → General Settings → Database).
+One command walks through the whole install and does every part a Mac can do:
+
+```sh
+tools/y2/y2.py guide
+```
+
+| Step | Automated | Your hands |
+|---|---|---|
+| 1. Back up | copies the Y2's internal storage to `~/Backups/Y2-internal-<date>` and checks it | turn USB Storage on (stock mode) |
+| 2. Card | formats the microSD FAT32 `Y2MUSIC` (asks twice, refuses internal or wrong-size disks), turns Spotlight off, copies the library in the background with FAT-safe names, checks every file | put the card in the reader |
+| 3. Updater | downloads Updater CE for Mac, checks the image and its code signature, opens it | drag it to Applications (once) |
+| 4. Firmware | builds or verifies `rom_y2.zip`, selects it in Finder, puts its path on the clipboard, opens Updater CE | Install / Restore → paste the path → Start Flash in the Install Tool, plug in when asked, pinhole |
+| 5. First boot | nothing to do: the firmware unpacks the theme, fonts, settings, artist photos and genre tiles, and builds the music database by itself | insert the card, power on, wait 10–20 min |
+| 6. Check | confirms our build, theme, settings and database are on the Y2 | turn USB Storage on |
+
+Every step also runs on its own (`y2.py status | updater | firmware | backup |
+format-card | music | images | check`). Later library changes: `y2.py music`
+(only new or changed files; `--delete` mirrors removals). New artist photos:
+`y2.py images`.
+
+The card keeps the library's folder layout under `/Music`. Names FAT32 can't
+hold (`:` `?` `"` and trailing dots) are changed on the card only; a track and
+its `.lrc` always get the same name. The library itself is never modified.
+
+The flash itself is left to the Innioasis Install Tool: it's the qualified way
+to write the Y2, and it erases internal storage (not the microSD) like any
+V2.5 install. To go back, install the official V2.5 `rom_y2.zip` the same way.
+How the firmware is built: docs/Y2_FIRMWARE.md.
 
 ## Hardware checklist (things the simulators can't show)
 
+- [ ] Y2: our `rom_y2.zip` installs (Install Tool accepts a package not in its catalogue)
+      and boots to Rockbox in about 28 s; System → Rockbox Info shows our build
+- [ ] Y2: Boot Settings (Volume Down at power-on) still switches Rockbox ↔ Stock
+- [ ] Y2: first boot starts with the Adwaitapod theme; the database builds by
+      itself with the card in (`y2.py check` confirms both)
 - [ ] Y2: hold Centre on Now Playing opens the menu; Toggle Lyrics View is first
 - [ ] Y2: hold Centre in an album's track list opens the track menu (no track starts)
 - [ ] iPod: Select+Play toggles the lyrics page
 - [ ] Album art shows for the 21 albums with accented/non-Latin names
-      (`tests/library/check_library.py` lists them) — FAT may store the names differently
+      (`tests/library/check_library.py` lists them; the card copy writes NFC names)
 - [ ] Cover flow speed with the whole library (first cover cache build)
 - [ ] Clock and battery widgets (the simulators have no real clock/battery)
 - [ ] Y2 Bluetooth playback while on the lyrics page

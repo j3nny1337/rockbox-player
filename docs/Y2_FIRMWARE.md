@@ -1,0 +1,94 @@
+# Y2 firmware: building `rom_y2.zip`
+
+On the Y2, Rockbox is built into the Android system image, so the only way to
+install our build is a whole firmware package. Ours is the **official Rockbox Y2
+V2.5 package with two files swapped**:
+
+| File in the system image | What it holds | Ours |
+|---|---|---|
+| `/system/lib/librockbox.so` | the Rockbox core (skin engine, lyrics, menus) | replaced whole |
+| `/system/lib/libmisc.so` | resource zip: plugins, language files, themes | official zip, with the files our changes affect replaced (pictureflow, properties, all `.lng`, `voicestrings.zip`, `rockbox-info.txt`) |
+
+`libmisc.so` also carries the setup a new player needs, so the first boot is
+already finished (V2.5 unpacks the zip into `/sdcard/.rockbox` before it
+decides whether to write its own default settings, and it keeps a config.cfg
+it didn't generate):
+
+| Added to `libmisc.so` | From |
+|---|---|
+| Adwaitapod 480x360 theme, icons, fonts | `themes/y2/.rockbox` (+ the original download's non-font files) |
+| `config.cfg` | `tools/y2fw/device_config.py`: `config/y2.cfg` + V2.5's storage/system defaults + database auto update on |
+| artist photos, genre tiles | `$RB_DATA/pictureflow` |
+| `rockbox-player-build.txt` | which build this is (`tools/y2/y2.py check` reads it) |
+
+With auto update on and no database yet, our core builds the database on the
+first idle moment after boot and commits it straight away unless music is
+playing (`apps/tagcache.c`, both trees). No "Initialize Now", no restart.
+
+Everything else is byte-identical to the official release: boot images,
+partition files, every other system file, and `Rockbox.apk` with its
+signature. Android 4.4 loads a built-in app's native code from `/system/lib`,
+not from inside the APK, so the APK doesn't need to change.
+
+## Why a delta and not a plain build
+
+The Y2 project assembles its release APK and resource zip through a chain of
+patch scripts on top of earlier builds, so a plain source build isn't exactly
+what they tested. Instead, both the unmodified V2.5 source and our branch are
+built with the same toolchain; the files that differ between those two builds
+are exactly what our commits change, and only those go onto the official files.
+The unmodified build reproduces the official core to 16 bytes (the build-date
+string), which confirms the toolchain and source match.
+
+## Build
+
+```sh
+tools/y2fw/build_rom.sh          # both native builds + package, about 3 minutes
+# -> dist/y2-v2.5-lyrics-coverflow-<commit>/rom_y2.zip, MANIFEST.json, SHA256SUMS.txt
+```
+
+`tests/run_all.sh` runs this too (skip with `--no-device`).
+
+`make_rom.py` refuses to build if the official package's SHA-256 is wrong, if
+the official core doesn't match the unmodified build, if a codec changed
+(codecs live in `/system/lib` too and would need swapping), or if the shipped
+config.cfg names a theme/font/icon file the package doesn't contain. It runs
+e2fsck on the new image, reads both files back from the final sparse image,
+and keeps the official timestamps, so the same source always gives the same
+`rom_y2.zip`.
+
+## Inputs (paths in `tools/env.sh`)
+
+| | Where | Notes |
+|---|---|---|
+| `Y2_TREE` | `~/Developer/y2-rockbox-src/rockbox-y2-v25` | branch `lyrics-coverflow-v2.5` (worktree of the Y2 Rockbox repo) |
+| `Y2_VANILLA_TREE` | `~/Developer/y2-rockbox-src/rockbox-y2-v25-vanilla` | branch `v2.5-vanilla-build`: V2.5 source + the host-NDK configure fix |
+| `Y2_OFFICIAL_ROM` | `~/Developer/y2-rockbox-src/v2.5-dl/rom_y2.zip` | [V2.5 release](https://github.com/SPYCEMAGIC/Y2-Rockbox/releases/tag/v0.2.5-beta), SHA-256 `bbdd139a…bee9a` |
+| `Y2_TOOLCHAINS` | `~/Developer/y2-rbox-toolchains` | see below |
+
+The V2.5 source came from `Y2-Rockbox-V2.5-Source.zip` on the release page
+(submodule commit `573485e9`). It differs from the Beta V2 base of our v1.0 only
+in version strings and the dark default theme, so v1.0 applied unchanged.
+
+### Toolchains (macOS, Apple silicon)
+
+| | Download | Unpacked to |
+|---|---|---|
+| NDK r10e | `dl.google.com/android/repository/android-ndk-r10e-darwin-x86_64.zip` (SHA-1 `6be8598e…1294`) | `android-ndk-r10e/` |
+| SDK build-tools 19.1 | `…/repository/build-tools_r19.1-macosx.zip` | `sdk/build-tools/19.1.0/` |
+| Android 4.4 platform | `…/repository/android-19_r04.zip` | `sdk/platforms/android-19/` |
+| JDK 8 | Azul Zulu 8 for macOS aarch64 (tar.gz) | `zulu8.*-macosx_aarch64/` |
+| e2fsprogs | `brew install e2fsprogs` | `/opt/homebrew/opt/e2fsprogs` |
+
+The NDK and build-tools are x86_64 and run under Rosetta.
+
+## Installing it
+
+`tools/y2/y2.py guide` (docs/INSTALL.md). The write itself is done by the
+Innioasis Y2 Install Tool, like the official package. Like any V2.5 install it
+erases internal storage (settings, `.rockbox`), not the microSD. To go back,
+install the official `rom_y2.zip` the same way.
+
+Not yet tried on hardware: whether Updater CE / the Install Tool accept a
+`rom_y2.zip` whose hash isn't in their catalogue (the macOS hand-off asks you
+to pick the file, which suggests it does).

@@ -64,6 +64,9 @@ MARKERS = [
     # skin diagnostics (--debugwps), used by the UI tests
     ("apps/gui/skin_engine/skin_parser.c", "skin parse failed: %s line %d col %d"),
     ("apps/gui/skin_engine/skin_parser.c", "skin: image failed to load"),
+    ("apps/gui/skin_engine/skin_parser.c", "#ifdef DEBUG_SKIN_ENGINE /* simulator and checkwps only */"),
+    ("apps/tagcache.c", "no database: initial build"),
+    ("apps/tagcache.c", "&& !(audio_status() & AUDIO_STATUS_PLAY))"),
     # simulator test hooks
     ("firmware/target/hosted/sdl/button-sdl.c", "RB_SIM_CMDS"),
     ("firmware/target/hosted/sdl/button-sdl.c", '"centrehold "'),

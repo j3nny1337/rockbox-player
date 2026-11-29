@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Unit tests for the theme scaler, the font scaler and the library helpers."""
+"""Unit tests for the theme scaler, the font scaler, the library helpers and
+the Y2 firmware tools (sparse images, resource zip patching)."""
 import os
 import sys
 import tempfile
@@ -10,11 +11,17 @@ REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, os.path.join(REPO, "tools", "theme"))
 sys.path.insert(0, os.path.join(REPO, "tools", "library"))
 sys.path.insert(0, os.path.join(REPO, "tests", "fixtures"))
+sys.path.insert(0, os.path.join(REPO, "tools", "y2fw"))
+sys.path.insert(0, os.path.join(REPO, "tools", "y2"))
 
 import themescale  # noqa: E402
 import fntscale  # noqa: E402
 from pfhash import pf_name_hash  # noqa: E402
 from make_fixtures import fix_path_part  # noqa: E402
+import sparse  # noqa: E402
+from make_rom import patch_zip  # noqa: E402
+import card_sync  # noqa: E402
+import device_config  # noqa: E402
 
 failures = checks = 0
 
@@ -133,8 +140,163 @@ def test_library_helpers():
     check(pf_name_hash("감마") != pf_name_hash("감바"), "hash differs for different names")
 
 
+def write_sparse(path, bs, chunks):
+    """chunks: list of ("raw", [block bytes...]) | ("fill", word, n) | ("dc", n)"""
+    total = sum(len(c[1]) if c[0] == "raw" else c[-1] for c in chunks)
+    with open(path, "wb") as f:
+        f.write(sparse.HDR.pack(sparse.MAGIC, 1, 0, sparse.HDR.size, sparse.CHK.size, bs, total, len(chunks), 0))
+        for c in chunks:
+            if c[0] == "raw":
+                f.write(sparse.CHK.pack(sparse.RAW, 0, len(c[1]), sparse.CHK.size + bs * len(c[1])))
+                f.write(b"".join(c[1]))
+            elif c[0] == "fill":
+                f.write(sparse.CHK.pack(sparse.FILL, 0, c[2], sparse.CHK.size + 4) + c[1])
+            else:
+                f.write(sparse.CHK.pack(sparse.DONT_CARE, 0, c[1], sparse.CHK.size))
+
+
+def test_sparse():
+    bs = 4096
+    blk = lambda b: bytes([b]) * bs  # noqa: E731
+    with tempfile.TemporaryDirectory() as d:
+        img, raw, out, back = (os.path.join(d, n) for n in ("a.img", "a.raw", "b.img", "b.raw"))
+        write_sparse(img, bs, [("raw", [blk(1), blk(2)]), ("fill", b"\xaa\xbb\xcc\xdd", 2),
+                               ("dc", 3), ("raw", [bytes(bs)]), ("dc", 1)])
+        dc = sparse.unsparse(img, raw)
+        data = open(raw, "rb").read()
+        eq(len(data), 9 * bs, "unsparse size = total blocks")
+        eq(dc, [(4, 3), (8, 1)], "DONT_CARE runs reported")
+        eq(data[:bs], blk(1), "RAW block")
+        eq(data[2 * bs:3 * bs], b"\xaa\xbb\xcc\xdd" * (bs // 4), "FILL block")
+        eq(data[4 * bs:7 * bs], bytes(3 * bs), "DONT_CARE reads as zeros")
+        sparse.sparse(raw, out, img)
+        sparse.unsparse(out, back)
+        eq(open(back, "rb").read(), data, "sparse -> unsparse round trip")
+        kinds = [t for t, *_ in sparse.chunks(out)]
+        check(sparse.DONT_CARE in kinds, "unchanged empty regions stay DONT_CARE")
+        # change a block inside a DONT_CARE region: it must now be written
+        with open(raw, "r+b") as f:
+            f.seek(5 * bs)
+            f.write(bytes(range(256)) * (bs // 256))
+        sparse.sparse(raw, out, img)
+        cover = {}
+        for t, first, n, _ in sparse.chunks(out):
+            for b in range(first, first + n):
+                cover[b] = t
+        eq(cover[5], sparse.RAW, "changed block in a DONT_CARE region is written")
+        eq(cover[4], sparse.DONT_CARE, "untouched zero block in a DONT_CARE region stays skipped")
+        eq(cover[7], sparse.FILL, "zero block outside DONT_CARE is written (FILL), never skipped")
+        sparse.unsparse(out, back)
+        eq(open(back, "rb").read()[5 * bs:6 * bs], bytes(range(256)) * (bs // 256), "changed block reads back")
+
+
+def test_patch_zip():
+    import io
+    import zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for name, data, comp in ((".rockbox/", b"", zipfile.ZIP_STORED), (".rockbox/a.rock", b"old", zipfile.ZIP_DEFLATED),
+                                 (".rockbox/b.txt", b"keep", zipfile.ZIP_STORED)):
+            i = zipfile.ZipInfo(name, (2026, 8, 22, 6, 0, 0))
+            i.compress_type, i.external_attr = comp, (0o40777 if name.endswith("/") else 0o100644) << 16
+            z.writestr(i, data)
+    new = zipfile.ZipFile(io.BytesIO(patch_zip(buf.getvalue(), {".rockbox/a.rock": b"new"})))
+    old = zipfile.ZipFile(buf)
+    eq([i.filename for i in new.infolist()], [i.filename for i in old.infolist()], "entry order kept")
+    eq(new.read(".rockbox/a.rock"), b"new", "replaced entry")
+    eq(new.read(".rockbox/b.txt"), b"keep", "other entries untouched")
+    eq([(i.date_time, i.compress_type, i.external_attr) for i in new.infolist()],
+       [(i.date_time, i.compress_type, i.external_attr) for i in old.infolist()], "dates, compression, modes kept")
+
+
+def test_patch_zip_add():
+    import io
+    import zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr(zipfile.ZipInfo(".rockbox/a.rock", (2026, 8, 22, 6, 0, 0)), b"a")
+    out = zipfile.ZipFile(io.BytesIO(patch_zip(buf.getvalue(), {}, {".rockbox/config.cfg": b"x: y\n"})))
+    eq(out.namelist(), [".rockbox/a.rock", ".rockbox/config.cfg"], "added entries go after the official ones")
+    eq(out.read(".rockbox/config.cfg"), b"x: y\n", "added entry content")
+    eq(oct(out.getinfo(".rockbox/config.cfg").external_attr >> 16), "0o100644", "added entry mode 0644")
+    try:
+        patch_zip(buf.getvalue(), {}, {".rockbox/a.rock": b"b"})
+        check(False, "adding a name the zip has is refused")
+    except ValueError:
+        check(True, "adding a name the zip has is refused")
+
+
+def test_card_names():
+    f = card_sync.fat_name
+    eq(f("Danger Days: The True Lives"), "Danger Days - The True Lives", "colon + space -> ' -'")
+    eq(f("a:b"), "a-b", "bare colon -> '-'")
+    eq(f('I\'m Not "Supposed" To'), "I'm Not 'Supposed' To", "double quotes -> single")
+    eq(f("Who the Hell Are You?.flac"), "Who the Hell Are You.flac", "question mark dropped")
+    eq(f("(2016) untitled unmastered."), "(2016) untitled unmastered", "trailing dot dropped")
+    eq(f("a*b<c>d|e\\f"), "a_b_c_d_e_f", "other FAT-illegal characters -> _")
+    eq(f("Cafe\u0301"), "Caf\u00e9", "decomposed accents -> NFC")
+    eq(f("Mandolin  Guitar"), "Mandolin  Guitar", "double spaces are legal and kept")
+    eq(f("..."), "_", "nothing left -> _")
+
+
+def test_card_sync():
+    import io
+    import contextlib
+    with tempfile.TemporaryDirectory() as d:
+        lib, dst = os.path.join(d, "lib"), os.path.join(d, "card", "Music")
+        alb = os.path.join(lib, "2012", "Album: Part 2")
+        os.makedirs(alb)
+        for n, data in (("01 Why?.flac", b"x" * 100), ("01 Why?.lrc", b"[00:01.00]hi"), ("cover.jpg", b"j"),
+                        ("._01 Why?.flac", b"junk"), (".DS_Store", b"junk")):
+            open(os.path.join(alb, n), "wb").write(data)
+        open(os.path.join(lib, "_moved.csv"), "w").write("x")
+        quiet = lambda *a: contextlib.redirect_stdout(io.StringIO())  # noqa: E731
+        with quiet():
+            rc = card_sync.main([lib, dst])
+        eq(rc, 0, "sync succeeds")
+        got = sorted(os.path.relpath(os.path.join(r, f), dst) for r, _, fs in os.walk(dst) for f in fs)
+        eq(got, ["2012/Album - Part 2/01 Why.flac", "2012/Album - Part 2/01 Why.lrc", "2012/Album - Part 2/cover.jpg"],
+           "card has safe names, track and .lrc still match, no metadata or csv files")
+        mapping, _ = card_sync.plan(lib)
+        todo = [c for c, l in mapping.items() if card_sync.needs_copy(l, os.path.join(dst, c))]
+        eq(todo, [], "a second run has nothing to copy")
+        # an interrupted run leaves a .partial; the next run removes it
+        open(os.path.join(dst, "2012", "Album - Part 2", "02 x.flac.partial"), "w").write("half")
+        os.remove(os.path.join(alb, "cover.jpg"))
+        with quiet():
+            card_sync.main([lib, dst, "--delete", "--yes"])
+        got = sorted(f for _, _, fs in os.walk(dst) for f in fs)
+        eq(got, ["01 Why.flac", "01 Why.lrc"], "--delete removes what left the library; .partial cleaned up")
+        # two library names that collide on FAT (case-insensitive) are refused
+        open(os.path.join(alb, "01 WHY.flac"), "w").write("y")
+        try:
+            card_sync.plan(lib)
+            check(False, "case-insensitive collision refused")
+        except SystemExit:
+            check(True, "case-insensitive collision refused")
+
+
+def test_device_config():
+    import subprocess
+    tree = subprocess.run(["zsh", "-c", f"source {REPO}/tools/env.sh; print -r -- $Y2_TREE"],
+                          capture_output=True, text=True).stdout.strip()
+    if not os.path.isdir(tree):
+        print("  (skipped device config: no Y2 tree)")
+        return
+    text = device_config.build(tree, os.path.join(REPO, "config", "y2.cfg"))
+    cfg = device_config.parse(text.splitlines())
+    check(device_config.GENERATED_MARK not in text, "V2.5 won't overwrite the shipped config")
+    eq(cfg.get("tagcache_autoupdate"), "on", "database auto update on (first boot builds it)")
+    eq(cfg.get("wps"), "/.rockbox/wps/adwaitapod_dark_simplified.wps", "theme from config/y2.cfg")
+    check("/storage/sdcard1/Music" in cfg.get("database scan paths", ""), "scans the card's Music folder")
+    check("root menu order" not in cfg and "list padding" not in cfg, "no V2.5 visual defaults (untested look)")
+    known = device_config.setting_names(tree)
+    eq([k for k in cfg if k not in known], [], "every setting name exists in settings_list.c")
+
+
 if __name__ == "__main__":
-    for t in (test_themescale, test_fntscale_roundtrip, test_library_helpers):
+    for t in (test_themescale, test_fntscale_roundtrip, test_library_helpers, test_sparse, test_patch_zip,
+              test_patch_zip_add, test_card_names, test_card_sync, test_device_config):
         t()
     print(f"{'PASS' if not failures else 'FAIL'} tools unit tests: {checks} checks, {failures} failed")
     sys.exit(1 if failures else 0)

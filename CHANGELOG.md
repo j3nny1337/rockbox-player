@@ -1,5 +1,26 @@
 # Changelog
 
+## v1.1 — 2026-11-29 — Y2 on Rockbox Y2 V2.5, automated install
+
+- Y2 tree moved onto the V2.5 source (branch `lyrics-coverflow-v2.5`); v1.0
+  applied unchanged (V2.5 only changed version strings and the default theme).
+- Y2 firmware package: `tools/y2fw/build_rom.sh` builds `rom_y2.zip` = official
+  V2.5 with our core and changed resources swapped in (docs/Y2_FIRMWARE.md).
+  Native build runs on macOS (NDK r10e under Rosetta), no Linux VM.
+- Fix (both trees): the skin load diagnostics broke the device build; they are
+  now compiled only into simulator and checkwps builds.
+- Automated Y2 install: `tools/y2/y2.py guide` backs up the Y2, formats the
+  card, copies the library (FAT-safe names, library untouched), fetches and
+  checks Updater CE, builds/verifies and hands over the firmware, then checks
+  the result. The firmware ships the theme, fonts, settings and artist/genre
+  images, so the first boot needs no setup.
+- Both trees: with database auto update on and no database yet, the first
+  boot builds the database by itself and commits it without a restart (not
+  while music plays).
+- Tests: Y2 device build + package in `tests/run_all.sh`; `first_boot` UI
+  scenario; Y2 UI tests run with the shipped config; unit tests for the
+  sparse-image, resource-zip, card-copy and config tools.
+
 ## v1.0 — 2026-11-27
 
 First release for both players (Rockbox trees tagged `v1.0`: `$IPOD_TREE`

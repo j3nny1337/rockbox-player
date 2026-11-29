@@ -1,0 +1,278 @@
+#!/usr/bin/env python3
+"""Make a Y2 firmware package (rom_y2.zip) = official Rockbox Y2 V2.5 with our
+Rockbox core and changed resources swapped in. Nothing else changes: the
+Rockbox app (APK, its signature, its Java code), boot images, partitions and
+every other system file stay byte-identical to the official release.
+
+  make_rom.py --official rom_y2.zip --vanilla BUILD --ours BUILD --out DIR
+
+BUILD dirs come from tools/y2fw/build_native.sh: --vanilla is the unmodified
+V2.5 source, --ours is our branch. What changed between those two builds is
+exactly what our commits change; that delta is applied to the official files:
+
+  /system/lib/librockbox.so   our core (replaced whole)
+  /system/lib/libmisc.so      official resource zip, with the files that
+                              differ between the two builds replaced (only
+                              files the official zip already ships)
+
+Android 4.4 loads a built-in app's native libraries from /system/lib, not from
+inside its APK, so the APK is left alone. Checks on the way: the official
+package's SHA-256, the official core matches the vanilla build (same source),
+codecs unchanged, e2fsck on the new image, and a read-back of both files from
+the final sparse image.
+"""
+import argparse
+import hashlib
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+sys.path.insert(0, os.path.dirname(__file__))
+import sparse  # noqa: E402
+
+OFFICIAL_SHA256 = "bbdd139a9a52f90570ef04dec4aeb143a361a1d28a90f7be6d37d44c554bee9a"
+E2 = "/opt/homebrew/opt/e2fsprogs/sbin"
+SELINUX = b"u:object_r:system_file:s0\0"
+LIB_FILES = ("/lib/librockbox.so", "/lib/libmisc.so")
+# differences between the two builds that are not functional
+IGNORE = {".rockbox/themes/MacClassic.cfg", ".rockbox/themes/MacClassic-Dark.cfg"}
+
+
+def sha256(path_or_bytes):
+    h = hashlib.sha256()
+    if isinstance(path_or_bytes, bytes):
+        h.update(path_or_bytes)
+    else:
+        with open(path_or_bytes, "rb") as f:
+            for b in iter(lambda: f.read(1 << 20), b""):
+                h.update(b)
+    return h.hexdigest()
+
+
+def sb_wtime(image):
+    """ext4 superblock s_wtime (last write time)."""
+    with open(image, "rb") as f:
+        f.seek(1024 + 0x30)
+        return int.from_bytes(f.read(4), "little")
+
+
+def debugfs(image, *cmds, write=False, fake_time=None):
+    args = [f"{E2}/debugfs"] + (["-w"] if write else [])
+    script = "\n".join(cmds) + "\n"
+    env = dict(os.environ)
+    if fake_time is not None:   # libext2fs stamps the superblock with this instead of now
+        env["E2FSPROGS_FAKE_TIME"] = str(fake_time)
+    r = subprocess.run(args + ["-f", "-", image], input=script, capture_output=True, text=True, env=env)
+    errs = [l for l in r.stderr.splitlines() if l.strip() and not l.startswith("debugfs ")]
+    if r.returncode or errs:
+        raise SystemExit(f"debugfs failed: {errs or r.returncode}\n{script}")
+    return r.stdout
+
+
+def dump(image, path, dest):
+    debugfs(image, f"dump {path} {dest}")
+    return open(dest, "rb").read()
+
+
+def zip_members(path):
+    with zipfile.ZipFile(path) as z:
+        return {i.filename: z.read(i) for i in z.infolist() if not i.is_dir()}
+
+
+def patch_zip(official_bytes, replace, add=None):
+    """Rewrite the official zip with the same entries, order and metadata,
+    swapping the data of the names in `replace`; then append `add` (names the
+    official zip doesn't have), deflated, mode 0644, dated like its first entry."""
+    src = zipfile.ZipFile(io.BytesIO(official_bytes))
+    out = io.BytesIO()
+    have = {i.filename for i in src.infolist()}
+    with zipfile.ZipFile(out, "w") as dst:
+        for info in src.infolist():
+            data = replace.get(info.filename, None)
+            if data is None:
+                data = src.read(info)
+            new = zipfile.ZipInfo(info.filename, info.date_time)
+            new.compress_type = info.compress_type
+            new.external_attr = info.external_attr
+            new.create_system = info.create_system
+            dst.writestr(new, data)
+        stamp = src.infolist()[0].date_time
+        for name in sorted(add or {}):
+            if name in have:
+                raise ValueError(f"{name} is already in the zip: replace it instead")
+            new = zipfile.ZipInfo(name, stamp)
+            new.compress_type = zipfile.ZIP_DEFLATED
+            new.external_attr = 0o100644 << 16
+            new.create_system = 3
+            dst.writestr(new, add[name])
+    return out.getvalue()
+
+
+def tree_files(root, prefix):
+    """{zip name: bytes} for every file under root, named prefix + relative path."""
+    out = {}
+    for d, dirs, fs in os.walk(root):
+        dirs.sort()
+        for f in sorted(fs):
+            if f == ".DS_Store" or f.startswith("._"):
+                continue
+            rel = os.path.relpath(os.path.join(d, f), root).replace(os.sep, "/")
+            out[prefix + rel] = open(os.path.join(d, f), "rb").read()
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--official", required=True)
+    ap.add_argument("--vanilla", required=True)
+    ap.add_argument("--ours", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--label", default="")
+    ap.add_argument("--rockbox-dir", action="append", default=[],
+                    help="a .rockbox folder to ship (theme, fonts); repeat to layer, later wins")
+    ap.add_argument("--config", help="config.cfg to ship (tools/y2fw/device_config.py)")
+    ap.add_argument("--pictureflow", help="artist/genre images to ship as .rockbox/pictureflow/")
+    a = ap.parse_args()
+
+    if sha256(a.official) != OFFICIAL_SHA256:
+        raise SystemExit("official rom_y2.zip SHA-256 mismatch (expected Rockbox Y2 V2.5)")
+    os.makedirs(a.out, exist_ok=True)
+    work = tempfile.mkdtemp(prefix="y2rom-", dir=a.out)
+    try:
+        with zipfile.ZipFile(a.official) as z:
+            z.extract("system.img", work)
+        off_img = os.path.join(work, "system.img")
+        raw = os.path.join(work, "system.raw")
+        sparse.unsparse(off_img, raw)
+        off_core = dump(raw, "/lib/librockbox.so", os.path.join(work, "off-core"))
+        off_misc = dump(raw, "/lib/libmisc.so", os.path.join(work, "off-misc"))
+
+        van_core = open(os.path.join(a.vanilla, "librockbox.so"), "rb").read()
+        our_core = open(os.path.join(a.ours, "librockbox.so"), "rb").read()
+        ndiff = sum(x != y for x, y in zip(off_core, van_core)) if len(off_core) == len(van_core) else -1
+        if not 0 <= ndiff <= 64:
+            raise SystemExit(f"official core is not the vanilla V2.5 source build ({ndiff} bytes differ)")
+        print(f"official core = vanilla source build ({ndiff} bytes differ: build date only)")
+
+        for c in sorted(os.listdir(os.path.join(a.ours, "lib/rbcodec/codecs"))):
+            if c.endswith(".codec"):
+                p, q = (os.path.join(d, "lib/rbcodec/codecs", c) for d in (a.ours, a.vanilla))
+                if open(p, "rb").read() != open(q, "rb").read():
+                    raise SystemExit(f"codec {c} changed: the package would need its /system/lib copy too")
+        print("codecs unchanged")
+
+        van = zip_members(os.path.join(a.vanilla, "rockbox.zip"))
+        ours = zip_members(os.path.join(a.ours, "rockbox.zip"))
+        off = zip_members(io.BytesIO(off_misc))
+        changed = sorted(n for n in ours if van.get(n) != ours[n] and n not in IGNORE)
+        replace = {n: ours[n] for n in changed if n in off}
+        skipped = [n for n in changed if n not in off]
+        print(f"resources: {len(replace)} replaced, {len(skipped)} not shipped by the official package: {skipped}")
+        ship = {}
+        for d in a.rockbox_dir:
+            ship.update(tree_files(d, ".rockbox/"))
+        if a.pictureflow:
+            ship.update(tree_files(a.pictureflow, ".rockbox/pictureflow/"))
+        if a.config:
+            ship[".rockbox/config.cfg"] = open(a.config, "rb").read()
+        theme_replaces = sorted(n for n in ship if n in off)
+        for n in theme_replaces:
+            replace[n] = ship.pop(n)
+        print(f"shipped setup: {len(ship)} files added, {len(theme_replaces)} official files replaced"
+              f"{': ' + ', '.join(theme_replaces) if theme_replaces else ''}")
+        new_misc = patch_zip(off_misc, replace, ship)
+        final = zipfile.ZipFile(io.BytesIO(new_misc))
+        if final.testzip() is not None:
+            raise SystemExit("patched libmisc.so is corrupt")
+        names = set(final.namelist())
+        if ".rockbox/config.cfg" in names:
+            # every file the shipped settings point at must be in the package
+            for line in final.read(".rockbox/config.cfg").decode().splitlines():
+                v = line.split(":", 1)[1].strip() if ":" in line and not line.startswith("#") else ""
+                if v.startswith("/.rockbox/") and v[1:] not in names:
+                    raise SystemExit(f"config.cfg refers to {v}, which the package doesn't ship")
+            print("config.cfg: every theme/font/icon file it names is in the package")
+
+        files = {"/lib/librockbox.so": our_core, "/lib/libmisc.so": new_misc}
+        stat = debugfs(raw, "stat /lib/libmisc.so")
+        mtime = [l for l in stat.splitlines() if l.strip().startswith("mtime:")][0].split()[1].split(":")[0]
+        se = os.path.join(work, "selinux")
+        open(se, "wb").write(SELINUX)
+        cmds = []
+        for path, data in files.items():
+            local = os.path.join(work, os.path.basename(path))
+            open(local, "wb").write(data)
+            cmds += [f"rm {path}", f"write {local} {path}",
+                     f"sif {path} mode 0100644", f"sif {path} uid 0", f"sif {path} gid 0",
+                     *(f"sif {path} {t} {mtime}" for t in ("atime", "ctime", "mtime", "crtime")),
+                     f"ea_set -f {se} {path} security.selinux"]
+        # editing /lib stamps it with the current time; put the official times back
+        # so the image matches the release apart from the two files (and the
+        # same source always gives the same package)
+        lib_stat = debugfs(raw, "stat /lib")
+        for t in ("atime", "ctime", "mtime", "crtime"):
+            line = [l for l in lib_stat.splitlines() if l.strip().startswith(t + ":")]
+            if line:
+                cmds.append(f"sif /lib {t} {line[0].split()[1].split(':')[0]}")
+        wtime = sb_wtime(raw)
+        debugfs(raw, *cmds, write=True, fake_time=wtime)
+        if sb_wtime(raw) != wtime:
+            raise SystemExit("superblock write time changed")
+        r = subprocess.run([f"{E2}/e2fsck", "-fn", raw], capture_output=True, text=True)
+        if r.returncode:
+            raise SystemExit(f"e2fsck found problems:\n{r.stdout[-2000:]}")
+        print("e2fsck clean")
+
+        new_img = os.path.join(work, "system.new.img")
+        sparse.sparse(raw, new_img, off_img)
+        check = os.path.join(work, "check.raw")
+        sparse.unsparse(new_img, check)
+        for path, data in files.items():
+            if dump(check, path, os.path.join(work, "rb")) != data:
+                raise SystemExit(f"read-back mismatch for {path}")
+            ea = debugfs(check, f"ea_get {path} security.selinux")
+            if "system_file" not in ea:
+                raise SystemExit(f"SELinux label missing on {path}")
+        print("read-back of both files from the new image OK")
+
+        rom = os.path.join(a.out, "rom_y2.zip")
+        with zipfile.ZipFile(a.official) as src, zipfile.ZipFile(rom, "w") as dst:
+            for info in src.infolist():
+                new = zipfile.ZipInfo(info.filename, info.date_time)
+                new.compress_type = info.compress_type
+                new.external_attr = info.external_attr
+                new.create_system = info.create_system
+                if info.filename == "system.img":
+                    with open(new_img, "rb") as f, dst.open(new, "w", force_zip64=True) as w:
+                        shutil.copyfileobj(f, w, 1 << 20)
+                else:
+                    dst.writestr(new, src.read(info))
+        if zipfile.ZipFile(rom).testzip() is not None:
+            raise SystemExit("rom_y2.zip is corrupt")
+
+        manifest = {
+            "label": a.label,
+            "base": {"package": "Rockbox Y2 V2.5 rom_y2.zip", "sha256": OFFICIAL_SHA256},
+            "rom_y2.zip": {"bytes": os.path.getsize(rom), "sha256": sha256(rom)},
+            "system.img changes": {p: {"bytes": len(d), "sha256": sha256(d)} for p, d in files.items()},
+            "libmisc.so entries replaced": sorted(replace),
+            "not added (official package leaves them out)": skipped,
+            "libmisc.so entries added (theme, fonts, config, pictureflow)": sorted(ship),
+            "libmisc.so official entries replaced by the shipped setup": theme_replaces,
+            "unchanged": "every other zip member, every other system file, Rockbox.apk",
+        }
+        json.dump(manifest, open(os.path.join(a.out, "MANIFEST.json"), "w"), indent=2, ensure_ascii=False)
+        with open(os.path.join(a.out, "SHA256SUMS.txt"), "w") as f:
+            f.write(f"{manifest['rom_y2.zip']['sha256']}  rom_y2.zip\n")
+        print(f"wrote {rom} ({manifest['rom_y2.zip']['bytes']} bytes)\nsha256 {manifest['rom_y2.zip']['sha256']}")
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    main()

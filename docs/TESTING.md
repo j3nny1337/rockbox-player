@@ -1,7 +1,8 @@
 # Tests
 
-Run everything with `tests/run_all.sh` (≈15 minutes; `--quick` skips the UI
-tests, `--no-library` skips the library audit, `--no-build` skips rebuilding).
+Run everything with `tests/run_all.sh` (≈18 minutes; `--quick` skips the UI
+tests, `--no-library` skips the library audit, `--no-build` skips rebuilding,
+`--no-device` skips the Y2 device build).
 Each suite can also be run on its own (commands below). Nothing here opens a
 window or plays sound: the simulators run headless.
 
@@ -29,7 +30,13 @@ Theme scaling rules (boxes, `-`, negative sizes, edges stay adjacent, children
 still fit, `%xl` with a sprite count vs a position, setting bars, fonts renamed,
 comments untouched), sprite strips scaled per frame, magenta → alpha, font file
 write/read round trip (incl. 32-bit offsets and missing glyphs), path
-sanitising and the PictureFlow image name hash.
+sanitising, the PictureFlow image name hash, Android sparse images (RAW / FILL /
+DONT_CARE, round trip, a changed block inside a skipped region is written),
+the resource-zip patcher (order, dates, modes kept; added entries), the card
+copy (FAT-safe names, track and `.lrc` stay paired, NFC, nothing re-copied on
+a second run, interrupted copies cleaned up, `--delete`, case collisions
+refused) and the shipped Y2 config (V2.5 keeps it, auto update on, every
+setting name exists).
 
 ## 3. Parity — `tests/static/check_parity.py`
 
@@ -45,7 +52,9 @@ sanitising and the PictureFlow image name hash.
 Both simulators, headless, on a generated library (`tests/fixtures/make_fixtures.py`:
 4 albums — Latin, Korean/Japanese, a very long title; lyrics plain, translated,
 CJK, long, repeated stamps, unsynced; one artist without a photo). The database
-is built by the simulator itself. Screens are compared with reviewed references
+is built by the simulator itself. The Y2 boots with the exact `config.cfg` the
+firmware ships (`tools/y2fw/device_config.py`), with only the storage paths
+changed for the test disk. Screens are compared with reviewed references
 in `tests/ui/golden/<device>/` (clock, battery, elapsed time and scrolling text
 masked); the simulator log must show no skin errors, and playback must start.
 
@@ -60,6 +69,7 @@ masked); the simulator log must show no skin errors, and playback must start.
 | lyrics_wrap | long line wraps to two rows with `...` |
 | lyrics_cjk | Korean tags, Japanese lyrics + translation |
 | long_titles | cover flow and Now Playing with very long names (cut with `...`) |
+| first_boot | a new player: no database, no cover caches, auto update on → the database builds and commits by itself without a restart; Albums cover flow then matches the `albums` reference |
 
 Commands:
 
@@ -91,3 +101,11 @@ On `~/Music/Library`: both art sizes for every album (name, size, baseline
 JPEG), `.lrc` encoding/sync/translations, genre tiles, artist photos, and every
 character in lyrics and tags present in both players' fonts. Failures are
 things that would break on the device; warnings are listed for review.
+
+## 7. Y2 device build — `tools/y2fw/build_rom.sh`
+
+Builds the real Y2 core and resources (NDK r10e, not the simulator), then the
+firmware package. Catches code that only compiles in the simulator. Checks:
+the unmodified V2.5 build matches the official core, codecs unchanged, e2fsck
+on the new system image, read-back of the swapped files. See docs/Y2_FIRMWARE.md.
+
