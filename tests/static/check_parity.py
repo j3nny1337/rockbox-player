@@ -66,6 +66,7 @@ MARKERS = [
     ("apps/gui/skin_engine/skin_parser.c", "skin: image failed to load"),
     ("apps/gui/skin_engine/skin_parser.c", "#ifdef DEBUG_SKIN_ENGINE /* simulator and checkwps only */"),
     ("apps/tagcache.c", "no database: initial build"),
+    ("apps/root_menu.c", "#define PICTUREFLOW_ROCK ROCKBOX_DIR \"/rocks/demos/pictureflow.rock\""),
     ("apps/tagcache.c", "&& !(audio_status() & AUDIO_STATUS_PLAY))"),
     # simulator test hooks
     ("firmware/target/hosted/sdl/button-sdl.c", "RB_SIM_CMDS"),
