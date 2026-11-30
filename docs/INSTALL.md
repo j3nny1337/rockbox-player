@@ -28,8 +28,9 @@ tools/y2/y2.py guide
 | 2. Card | formats the microSD FAT32 `Y2MUSIC` (asks twice, refuses internal or wrong-size disks), turns Spotlight off, copies the library in the background with FAT-safe names, checks every file | put the card in the reader |
 | 3. Updater | downloads Updater CE for Mac, checks the image and its code signature, opens it | drag it to Applications (once) |
 | 4. Firmware | builds or verifies `rom_y2.zip`, selects it in Finder, puts its path on the clipboard, opens Updater CE | Install / Restore → paste the path → Start Flash in the Install Tool, plug in when asked, pinhole |
-| 5. First boot | nothing to do: the firmware unpacks the theme, fonts, settings, artist photos and genre tiles, and builds the music database by itself | insert the card, power on, wait 10–20 min |
+| 5. First boot | the firmware unpacks the theme, fonts, settings, artist photos and genre tiles | insert the card, power on; Settings → General Settings → Database → Initialize Now, wait, restart (database auto update stays off: it crashed Rockbox on the Y2) |
 | 6. Check | confirms our build, theme, settings and database are on the Y2 | turn USB Storage on |
+| Later | `y2.py settings` copies this repo's Y2 settings onto the player (a reflash keeps the old ones); your volume etc. stay | turn USB Storage on |
 
 Every step also runs on its own (`y2.py status | updater | firmware | backup |
 format-card | music | images | check`). Later library changes: `y2.py music`
@@ -50,8 +51,15 @@ How the firmware is built: docs/Y2_FIRMWARE.md.
 - [ ] Y2: our `rom_y2.zip` installs (Install Tool accepts a package not in its catalogue)
       and boots to Rockbox in about 28 s; System → Rockbox Info shows our build
 - [ ] Y2: Boot Settings (Volume Down at power-on) still switches Rockbox ↔ Stock
-- [ ] Y2: first boot starts with the Adwaitapod theme; the database builds by
-      itself with the card in (`y2.py check` confirms both)
+- [ ] Y2: first boot starts with the Adwaitapod theme; Initialize Now + restart
+      builds the database with the card in (`y2.py check` confirms both)
+- [ ] Y2: restarting with a full database comes back to Rockbox (no black screen)
+- [ ] Y2: double Centre on Now Playing toggles the lyrics view; a single press still pauses
+- [ ] Y2: with the lyrics view on and music playing, the screen stays on past the screen timeout
+- [ ] Y2: Sort albums by (hold Centre in the cover flow) re-orders at once on the full library
+- [ ] Y2: picking a track in an album's track list opens Now Playing
+- [ ] Y2: a track picked from the cover flow shows its album art on Now Playing
+      straight away (Now Playing now redraws when art finishes loading)
 - [ ] Y2: hold Centre on Now Playing opens the menu; Toggle Lyrics View is first
 - [ ] Y2: hold Centre in an album's track list opens the track menu (no track starts)
 - [ ] iPod: Select+Play toggles the lyrics page

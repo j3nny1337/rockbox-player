@@ -123,5 +123,42 @@ def main(out):
     print(f"fixtures in {out}")
 
 
+def noise_wav(path, seconds, rate=48000):
+    """24-bit stereo noise: FLAC can't compress it, so the file is big."""
+    with wave.open(path, "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(3)
+        w.setframerate(rate)
+        w.writeframes(os.urandom(rate * seconds * 2 * 3))
+
+
+def transition_fixtures(out):
+    """One album for the track-transition test: a track bigger than the Y2's
+    old 7.25 MB memory, then a short interlude, then a closing track (the
+    shape of Tinashe's Popstar, tracks 11-13, where playback stalled)."""
+    d = os.path.join(out, "Music", "2026", "Epsilon - Transitions")
+    os.makedirs(d, exist_ok=True)
+    tmp = tempfile.mkdtemp()
+    cover((120, 60, 160), "E", 500).save(os.path.join(d, "cover.jpg"), quality=90)
+    cover((120, 60, 160), "E", 160).save(os.path.join(d, "Transitions.jpg"), quality=88)
+    cover((120, 60, 160), "E", 240).save(os.path.join(d, "Transitions.240x240.jpg"), quality=88)
+    for ti, (title, seconds) in enumerate((("Long One", 40), ("Interlude", 3), ("Closer", 8)), 1):
+        wav = os.path.join(tmp, f"{ti}.wav")
+        noise_wav(wav, seconds)
+        flac = os.path.join(d, f"{ti:02d} {title}.flac")
+        subprocess.run(["afconvert", "-f", "flac", "-d", "flac", wav, flac], check=True)
+        f = FLAC(flac)
+        for k, v in (("title", title), ("artist", "Epsilon"), ("albumartist", "Epsilon"),
+                     ("album", "Transitions"), ("genre", "Rock"), ("date", "2026"),
+                     ("tracknumber", str(ti)), ("discnumber", "1")):
+            f[k] = v
+        f.save()
+    os.makedirs(os.path.join(out, ".rockbox", "pictureflow"), exist_ok=True)
+    print(f"transition fixtures in {out}")
+
+
 if __name__ == "__main__":
-    main(sys.argv[1])
+    if sys.argv[1:2] == ["--transition"]:
+        transition_fixtures(sys.argv[2])
+    else:
+        main(sys.argv[1])

@@ -20,12 +20,19 @@ for p in $JAVA_HOME/bin/javac $ANDROID_SDK_PATH/platforms/android-19/android.jar
 done
 mkdir -p $BUILD
 cd $BUILD
-if [ ! -f Makefile ]; then
+# (re)configure when there is no Makefile or tools/configure changed since
+# (e.g. the memory size): the settings are compiled in, so rebuild from clean
+if [ ! -f Makefile ] || [ $TREE/tools/configure -nt Makefile ]; then
+  [ -f Makefile ] && { echo "tools/configure changed: reconfiguring and rebuilding from clean"; make clean >/dev/null 2>&1 || true; }
   # 201 = Innioasis Y2 (Android), then the 480x360 screen size
   printf '201\n480\n360\n' | $TREE/tools/configure > configure.log 2>&1 || { tail -20 configure.log; exit 1; }
 fi
 grep -Eq '^#define LCD_WIDTH[[:space:]]+480$' autoconf.h
 grep -Eq '^#define LCD_HEIGHT[[:space:]]+360$' autoconf.h
+# the configured memory size must be the one tools/configure gives the Y2
+want=$(awk '/^ *201\|android\)/{f=1} f&&/memory=/{sub(/.*memory=/,""); print $1; exit}' $TREE/tools/configure)
+have=$(sed -n 's/^export MEMORYSIZE=//p' Makefile)
+[ "$want" = "$have" ] || { echo "FAIL configured MEMORYSIZE=$have, tools/configure says $want"; exit 1; }
 make -j8 > make.log 2>&1 || { grep -E 'error|Error' make.log | head -20; echo "FAIL make (log: $BUILD/make.log)"; exit 1; }
 make zip > zip.log 2>&1 || { tail -20 zip.log; echo "FAIL make zip"; exit 1; }
 ls -l $BUILD/librockbox.so $BUILD/rockbox.zip

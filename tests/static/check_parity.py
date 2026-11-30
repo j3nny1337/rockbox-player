@@ -58,7 +58,7 @@ MARKERS = [
     ("apps/plugins/pictureflow/pictureflow.c", "static int run_track_list(void)"),
     ("apps/plugins/pictureflow/pictureflow.c", "case ACTION_STD_MENU:   /* iPod: Menu goes back"),
     ("apps/plugins/pictureflow/pictureflow.c", "track_list_ui_update"),
-    ("apps/plugins/pictureflow/pictureflow.c", "artists/genres without a picture never get one"),
+    ("apps/plugins/pictureflow/pictureflow.c", "albums, artists and genres without a picture never get"),
     ("apps/plugins/pictureflow/pictureflow.c", "PF_IMAGE_DIR"),
     ("apps/plugins/pictureflow/pictureflow.c", "case PF_QUIT:"),
     # skin diagnostics (--debugwps), used by the UI tests
@@ -66,6 +66,18 @@ MARKERS = [
     ("apps/gui/skin_engine/skin_parser.c", "skin: image failed to load"),
     ("apps/gui/skin_engine/skin_parser.c", "#ifdef DEBUG_SKIN_ENGINE /* simulator and checkwps only */"),
     ("apps/tagcache.c", "no database: initial build"),
+    ("apps/gui/wps.c", "lyrics_keep_awake_update();"),
+    ("apps/gui/wps.c", "button = centre_double_press(button);"),
+    ("apps/gui/wps.c", "static void album_art_ready_check(void)"),
+    ("apps/action.c", "static void volume_everywhere(action_cur_t *cur)"),
+    ("apps/gui/wps.c", "if (next != ACTION_NONE && next != ACTION_UNKNOWN)"),
+    ("apps/menu.c", "lists->wraparound = false;  /* home menu: stop at the top and bottom */"),
+    ("apps/root_menu.c", "static void root_menu_arrange(void)"),
+    ("uisimulator/common/backlight-sim.c", 'printf("sim backlight: off\\n");'),
+    ("firmware/target/hosted/sdl/button-sdl.c", '"double <key>": two quick taps'),
+    ("apps/plugins/pictureflow/pictureflow.c", "bool restart_cache_pass = aa_cache.inspected < pf_idx.album_ct;"),
+    ("apps/plugins/pictureflow/pictureflow.c", "cfg->auto_wps = 2;"),
+    ("apps/plugins/pictureflow/pictureflow.c", "if((pf_cfg.update_albumart || pf_alt_view() || !verbose)"),
     ("apps/root_menu.c", "#define PICTUREFLOW_ROCK ROCKBOX_DIR \"/rocks/demos/pictureflow.rock\""),
     ("apps/tagcache.c", "&& !(audio_status() & AUDIO_STATUS_PLAY))"),
     # simulator test hooks
@@ -85,7 +97,8 @@ INTENTIONAL = [
     "be decoded (the Y2's PictureFlow doesn't read embedded art at all).",
     "PictureFlow track list on the Y2: holding Centre opens the track menu (extra "
     "key mapping); the iPod's standard list mapping (hold Select) already does.",
-    "Y2 only: settings_list hotkey table entry, configure/lcd-common simulator fixes "
+    "Y2 only: 32 MB memory and plugin API 274 (V2.5 used 8 MB; iPod builds have 64), "
+    "settings_list hotkey table entry, configure/lcd-common simulator fixes "
     "for macOS, first-album-name fix in its (older) PictureFlow.",
     "Missing artist/genre picture: iPod shows Rockbox's '?' slide; the Y2 project "
     "ships its own placeholder (a red 'S').",
@@ -119,13 +132,8 @@ def main():
 
     # Y2 theme is up to date with the iPod theme
     with tempfile.TemporaryDirectory() as tmp:
-        r = subprocess.run(["zsh", "-c",
-                            f"source {REPO}/tools/env.sh; "
-                            f"$PY -I {REPO}/tools/theme/themescale.py $ADW_THEME {tmp} "
-                            f"adwaitapod_dark_simplified 1.5 "
-                            f"--wps {REPO}/themes/ipod/adwaitapod_dark_simplified.wps "
-                            "--sub '%St(backlight on button hold)::%St(battery display)' "
-                            "--sub 'setting,brightness)::setting,volume)'"],
+        # the same script (and so the same Y2 substitutions) that made themes/y2
+        r = subprocess.run([os.path.join(REPO, "tools", "theme", "build_y2_theme.sh"), tmp],
                            capture_output=True, text=True)
         if r.returncode:
             report(False, f"rebuild Y2 theme: {r.stderr.strip()[-300:]}")

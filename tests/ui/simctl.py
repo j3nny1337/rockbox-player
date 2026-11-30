@@ -38,10 +38,10 @@ def env(name):
 # Abstract buttons -> simulator keys.  hold:<ms> = long press.
 KEYS = {
     "ipod": dict(select="Return", back="Escape", menu="Escape", down="Down", up="Up",
-                 left="Left", right="Right", play="Space", context="h1500:Return",
+                 left="Left", right="Right", play="Space", context="h1500:Return", pf_menu="h1500:Escape", centre_double="double Return",
                  wps_context="h1500:Return", lyrics="F6", next="Right", prev="Left"),
     "y2":   dict(select="Return", back="Escape", menu="Escape", down="Down", up="Up",
-                 left="Left", right="Right", play="Space", context="centrehold 1200",
+                 left="Left", right="Right", play="Space", context="centrehold 1200", pf_menu="centrehold 1200", centre_double="double Return",
                  # Now Playing context menu: the Y2 keymap also binds a held
                  # Menu; the simulator can't reproduce the device's own
                  # long-Centre exactly there (checked on hardware instead)
@@ -50,12 +50,13 @@ KEYS = {
 
 
 class Sim:
-    def __init__(self, device):
+    def __init__(self, device, work=None):
+        """work: a separate disk/work folder name (default: the device's)."""
         assert device in ("ipod", "y2")
         self.device = device
         self.tree = env("IPOD_TREE" if device == "ipod" else "Y2_TREE")
         self.build = os.path.join(self.tree, "build-sim")
-        self.dir = os.path.join(WORK, device)
+        self.dir = os.path.join(WORK, work or device)
         self.root = os.path.join(self.dir, "root")
         self.fifo = os.path.join(self.dir, "cmds.fifo")
         self.log = os.path.join(self.dir, "sim.log")
@@ -90,11 +91,7 @@ class Sim:
                 if f.endswith(".codec"):
                     shutil.copy(os.path.join(codecs, f), os.path.join(rb, "codecs"))
         self.write_config()
-        fx = fixtures or os.path.join(WORK, "fixtures")
-        if not os.path.isdir(os.path.join(fx, "Music")):
-            subprocess.run([sys.executable, "-I", os.path.join(REPO, "tests", "fixtures",
-                                                               "make_fixtures.py"), fx],
-                           check=True, stdout=subprocess.DEVNULL)
+        fx = fixtures or ensure_fixtures()
         clone(os.path.join(fx, "Music"), os.path.join(self.root, "Music"))
         clone(os.path.join(fx, ".rockbox", "pictureflow"), os.path.join(rb, "pictureflow"))
         self.build_database()
@@ -149,7 +146,7 @@ class Sim:
         rb = os.path.join(self.root, ".rockbox")
         self.write_config()
         for f in ("nvram.bin", ".playlist_control", "most-recent.bmark",
-                  "rocks/demos/pictureflow.cfg"):
+                  "rocks/demos/pictureflow.cfg", "rocks.data/pictureflow.cfg"):
             p = os.path.join(rb, f)
             if os.path.exists(p):
                 os.remove(p)
@@ -237,7 +234,7 @@ class Sim:
             elif k.startswith("h") and ":" in k:
                 ms, key = k[1:].split(":", 1)
                 cmds.append(f"hold {ms} {key}")
-            elif k.startswith(("chord ", "centrehold ")):
+            elif k.startswith(("chord ", "centrehold ", "double ")):
                 cmds.append(k)
             else:
                 cmds.append(k)
@@ -249,6 +246,7 @@ class Sim:
         total = sum(int(c.split()[1]) for c in cmds if c.startswith("wait"))
         total += sum(int(c.split()[1]) for c in cmds if c.startswith("hold"))
         total += sum(int(c.split()[1]) + 450 for c in cmds if c.startswith("centrehold"))
+        total += sum(810 for c in cmds if c.startswith("double "))
         time.sleep(n_keys * 0.62 + total / 1000 + 0.2)
 
     def shot(self, out_png):
@@ -270,6 +268,25 @@ class Sim:
         Image.open(bmp).convert("RGB").save(out_png)
         os.remove(bmp)
         return out_png
+
+
+def ensure_fixtures():
+    """The generated test library (shared by both devices)."""
+    fx = os.path.join(WORK, "fixtures")
+    if not os.path.isdir(os.path.join(fx, "Music")):
+        subprocess.run([sys.executable, "-I", os.path.join(REPO, "tests", "fixtures",
+                                                           "make_fixtures.py"), fx],
+                       check=True, stdout=subprocess.DEVNULL)
+    return fx
+
+
+def ensure_transition_fixtures():
+    """The track-transition album (big track -> interlude -> closer)."""
+    fx = os.path.join(WORK, "fixtures-transition")
+    if not os.path.isdir(os.path.join(fx, "Music")):
+        subprocess.run([sys.executable, "-I", os.path.join(REPO, "tests", "fixtures", "make_fixtures.py"),
+                        "--transition", fx], check=True, stdout=subprocess.DEVNULL)
+    return fx
 
 
 def clone(src, dst, ignore=None):

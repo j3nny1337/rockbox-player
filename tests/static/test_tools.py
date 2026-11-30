@@ -287,7 +287,7 @@ def test_device_config():
     text = device_config.build(tree, os.path.join(REPO, "config", "y2.cfg"))
     cfg = device_config.parse(text.splitlines())
     check(device_config.GENERATED_MARK not in text, "V2.5 won't overwrite the shipped config")
-    eq(cfg.get("tagcache_autoupdate"), "on", "database auto update on (first boot builds it)")
+    eq(cfg.get("tagcache_autoupdate"), "off", "database auto update off (it crashed Rockbox on the Y2)")
     eq(cfg.get("wps"), "/.rockbox/wps/adwaitapod_dark_simplified.wps", "theme from config/y2.cfg")
     check("/storage/sdcard1/Music" in cfg.get("database scan paths", ""), "scans the card's Music folder")
     check("root menu order" not in cfg and "list padding" not in cfg, "no V2.5 visual defaults (untested look)")
@@ -373,6 +373,10 @@ def test_check_runtime():
     broken[".rockbox/config.cfg"] = b"# y2 config version: 27\n" + good[".rockbox/config.cfg"]
     (fails, _), _ = run([], broken)
     check(any("would replace it" in f for f in fails), "config.cfg the app would overwrite fails")
+    broken = dict(good)
+    broken[".rockbox/config.cfg"] = good[".rockbox/config.cfg"] + b"tagcache_autoupdate: on\n"
+    (fails, _), _ = run([], broken)
+    check(any("auto update" in f for f in fails), "config.cfg with database auto update on fails")
 
     # the model read from the real V2.5 source matches what the tests above assume
     import subprocess
@@ -388,9 +392,77 @@ def test_check_runtime():
     check("rocks/demos/pictureflow.rock" in real["required"], "V2.5 model: required files read")
 
 
+def test_y2_settings_merge():
+    import y2
+    want = {"tagcache_autoupdate": "off", "list order": "ascending", "wps": "/.rockbox/wps/a.wps"}
+    old = "# .cfg file created by rockbox\r\n\r\nvolume: -39\r\ntagcache_autoupdate: on\r\nwps: /.rockbox/wps/a.wps\r\n"
+    new, changed = y2.merge_settings(old, want)
+    eq(changed, {"tagcache_autoupdate": ("on", "off"), "list order": (None, "ascending")}, "only our changed settings")
+    check("volume: -39\r\n" in new, "the player's own settings kept")
+    check(new.count("\r\n") == new.count("\n"), "line endings kept")
+    check(new.index("tagcache_autoupdate: off") < new.index("wps:"), "changed in place, order kept")
+    eq(y2.merge_settings(new, want)[1], {}, "second run changes nothing")
+    eq(y2.merge_settings("show icons: on\n", {"show icons": "on", "ui viewport": "-"})[1], {},
+       "a setting Rockbox dropped because it's at its default isn't missing")
+    real = y2.managed_settings()
+    eq(real.get("tagcache_autoupdate"), "off", "managed: auto update off")
+    eq(real.get("list order"), "ascending", "managed: list order ascending (Y2 has no scroll wheel flag)")
+    check("volume" not in real, "managed settings leave volume alone")
+
+
+def test_y2_update_resources():
+    import y2
+    with tempfile.TemporaryDirectory() as d:
+        os.makedirs(os.path.join(d, "rocks", "demos"))
+        open(os.path.join(d, "rocks", "demos", "pictureflow.rock"), "wb").write(b"old")
+        open(os.path.join(d, "same.txt"), "wb").write(b"same")
+        open(os.path.join(d, "config.cfg"), "wb").write(b"volume: -10\n")
+        files = {".rockbox/rocks/demos/pictureflow.rock": b"new", ".rockbox/same.txt": b"same",
+                 ".rockbox/config.cfg": b"volume: 0\n", ".rockbox/fonts/new.fnt": b"f",
+                 ".rockbox/y2_resource_version.txt": b"29"}
+        eq([r for r, _ in y2.resource_changes(files, d)], ["fonts/new.fnt", "rocks/demos/pictureflow.rock"],
+           "update copies changed and missing files, never config.cfg or the marker")
+    eq(y2.merge_settings("auto wps: 0\n", y2.PICTUREFLOW_SETTINGS)[1], {"auto wps": ("0", "2")},
+       "update sets PictureFlow's picked track -> Now Playing")
+
+
+def test_y2_theme_no_scroll_hint():
+    """The home screen doesn't draw the lockscreen's scroll hint (it flashed
+    up on the Y2 at every select or play/pause)."""
+    sbs = open(os.path.join(REPO, "themes", "y2", ".rockbox", "wps", "adwaitapod_dark_simplified.sbs"),
+               encoding="utf-8").read()
+    check("%Vd(ScrollReminder)" not in sbs, "Y2 home screen: no Scroll to Start hint")
+
+
+def test_y2_memory():
+    """The Y2 build has 32 MB (8 MB stalled playback between big tracks), and
+    its plugin API version marks plugins built for the 8 MB core as stale."""
+    import re
+    import subprocess
+    tree = subprocess.run(["zsh", "-c", f"source {REPO}/tools/env.sh; print -r -- $Y2_TREE"],
+                          capture_output=True, text=True).stdout.strip()
+    if not os.path.isdir(tree):
+        print("  (skipped Y2 memory: no Y2 tree)")
+        return
+    conf = open(os.path.join(tree, "tools", "configure"), encoding="utf-8", errors="replace").read()
+    block = conf[conf.index("   201|android)"):]
+    block = block[:block.index(";;")]
+    eq(re.search(r"memory=(\d+)", block).group(1), "32", "Y2 target memory in tools/configure")
+    for b in ("build-sim",):      # build-android is reconfigured by every device build
+        mk = os.path.join(tree, b, "Makefile")
+        if os.path.exists(mk):
+            eq(re.search(r"^export MEMORYSIZE=(\d+)", open(mk).read(), re.M).group(1), "32",
+               f"{b} configured with 32 MB (rerun configure)")
+    api = int(re.search(r"#define PLUGIN_API_VERSION (\d+)",
+                        open(os.path.join(tree, "apps", "plugin.h")).read()).group(1))
+    check(api >= 274, f"plugin API {api} >= 274 (8 MB plugins refused, not crashing)")
+
+
 if __name__ == "__main__":
     for t in (test_themescale, test_fntscale_roundtrip, test_library_helpers, test_sparse, test_patch_zip,
-              test_patch_zip_add, test_card_names, test_card_sync, test_device_config, test_check_runtime):
+              test_patch_zip_add, test_card_names, test_card_sync, test_device_config, test_check_runtime,
+              test_y2_settings_merge, test_y2_update_resources,
+              test_y2_theme_no_scroll_hint, test_y2_memory):
         t()
     print(f"{'PASS' if not failures else 'FAIL'} tools unit tests: {checks} checks, {failures} failed")
     sys.exit(1 if failures else 0)

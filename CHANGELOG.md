@@ -2,6 +2,57 @@
 
 ## Unreleased
 
+- Fix (Y2): playback could stall at the next track (title shown, no album art,
+  no sound until skipping back and forth), e.g. Tinashe's Popstar at the
+  20 s interlude after Twentyfive Eight. The Y2 build gave Rockbox 8 MB for
+  everything (7.25 MB block: fonts, theme, cover flow and the playback
+  buffer), less than one ~20 MB FLAC; Rockbox kept retrying the next track
+  while the big one buffered. Now 32 MB (Y2 tools/configure). Plugin API 274
+  on the Y2, so plugins built for the 8 MB core (still unpacked on a player
+  after a reflash) are refused instead of crashing PictureFlow.
+- Fix (both): album art that finished loading after Now Playing first drew
+  stayed missing until the next full redraw; Now Playing now redraws when it
+  arrives.
+- Y2: the volume buttons work on every screen (cover flow, setting values,
+  prompts, quick screen), not only Now Playing and lists.
+- Y2: no more "Scroll to Start" hint flashing on the home screen at every
+  select or play/pause (theme: build_y2_theme.sh).
+- Tests about 3x faster (both devices in parallel, shots taken as soon as they
+  match, device build and audits alongside); big_track_transition plays a
+  track larger than the old buffer into an interlude (fails at 8 MB);
+  volume_everywhere; parity builds the Y2 theme with the real script.
+- Cover flow: changing the sort order applies at once. PictureFlow used to
+  refuse ("Wait for cache") until every cover had been cached, which on a big
+  library took minutes and restarted on every visit; it now re-sorts and
+  restarts the background pass in the new order, skipping cached covers.
+- Cover flow: picking a track in an album's track list plays it and opens Now
+  Playing (PictureFlow's WPS integration now defaults to "via track list").
+- Now Playing: a quick double press of the centre button toggles the lyrics
+  view (a single press keeps its job: Y2 play/pause, iPod browse, ~0.35 s
+  later than before).
+- The lyrics view keeps the screen on while it shows a playing track's
+  lyrics (Y2: an Android screen wake lock through JNI, APK unchanged; iPod:
+  the backlight timer is held).
+- Home menu: stops at its top and bottom (no wrap from Albums to the bottom);
+  while something plays, Now Playing is its first item.
+- `y2.py update`: after a reflash, copies the firmware's changed plugins,
+  theme files and settings onto the Y2 (V2.5 unpacks them only once).
+- Tests: UI scenarios sort_order, lyrics_awake (iPod), home_no_wrap,
+  now_playing_first, centre_double; simulator logs backlight changes and
+  takes "double <key>".
+- Y2: option lists run top to bottom like the iPod's (`list order: ascending`;
+  Rockbox only does that by default on players flagged as having a scroll
+  wheel). Affects e.g. PictureFlow's "Sort albums by" and Volume.
+- `y2.py settings`: brings the Y2's settings up to date with this repo, keeping
+  the player's own (volume etc.). Needed because a reflash doesn't: V2.5 only
+  unpacks its resources and our config.cfg when their version marker changes,
+  so a player keeps the settings and theme files of its first install.
+  `y2.py check` now flags auto update on and settings that differ.
+- Fix (Y2): database auto update is off again, as in V2.5. With it on, a
+  player booted without the card saved an empty database, and with a full
+  database the update at every start took Rockbox down within 20 seconds
+  (black screen from V2.5's relaunch guard). The database is built once with
+  Initialize Now + restart. The device check refuses a config with it on.
 - Fix (Y2): the home-screen cover-flow entries said "Can't open .../pictureflow.rock".
   V2.5 unpacks plugins to /sdcard/.rockbox, not the app's data directory the
   core looked in; they now open it from where V2.5 puts it, like V2.5's own

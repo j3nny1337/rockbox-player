@@ -275,6 +275,12 @@ def app_checks(model, z, names):
         n = next((n for n in names if n.split("/", 1)[-1] == fname), None)
         if n and any(l.startswith(mark) for l in z.read(n).decode("utf-8", "replace").splitlines()):
             errs.append(f"the shipped {fname} carries the app's '{mark.strip()}' line: the app would replace it")
+    n = next((n for n in names if n.split("/", 1)[-1] == "config.cfg"), None)
+    if n:
+        cfg = z.read(n).decode("utf-8", "replace")
+        if re.search(r"^tagcache_autoupdate:\s*on\s*$", cfg, re.M):
+            errs.append("the shipped config.cfg turns database auto update on: with a full database "
+                        "it takes Rockbox down shortly after every start on the Y2 (black screen)")
     return errs
 
 

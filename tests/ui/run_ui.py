@@ -24,7 +24,11 @@ GOLDEN = os.path.join(REPO, "tests", "ui", "golden")
 FAILDIR = os.path.join(WORK, "ui-failures")
 
 # A pixel "differs" if any channel moves by more than PIXEL_TOL; a shot fails
-# if more than SHOT_TOL of the unmasked pixels differ.
+# if more than SHOT_TOL of the unmasked pixels differ. A shot is retried until
+# it matches its reference or SHOT_DEADLINE seconds pass: screens that load
+# lazily (cover flow neighbours) pass as soon as they're ready instead of
+# after a fixed wait. --update keeps the full fixed waits (COVERS_SETTLED), so
+# references are taken from settled screens.
 PIXEL_TOL = 40
 SHOT_TOL = 0.004
 
@@ -53,8 +57,12 @@ def lyrics_on(sim):
         sim.press("wps_context", "w800", "select", wait=1200)
 
 
-# The Y2's PictureFlow loads neighbouring covers lazily: give it time.
-COVERS = 5000
+# The Y2's PictureFlow loads neighbouring covers lazily. When comparing, the
+# shot retries cover the rest (run() sets COVERS); --update waits it out.
+COVERS_SETTLED = 5000
+COVERS = 1000
+SHOT_DEADLINE = 12.0
+SHOT_RETRY = 0.5
 
 
 def to_album(sim, n_down):
@@ -63,10 +71,90 @@ def to_album(sim, n_down):
 
 
 def play_from_tracklist(sim, n_down=0):
-    """On a cover: flip it, pick a track, play, go to Now Playing."""
-    sim.press("select", "w2500", *(["down"] * n_down), "select", wait=2500)
-    sim.press("back", "w2500", "back", wait=1500)      # cover flow -> home
-    sim.press(*(["down"] * 5), "select", wait=2500)     # Now Playing
+    """On a cover: flip it, pick a track: it plays and Now Playing opens by
+    itself (PictureFlow's WPS integration "via track list")."""
+    sim.press("select", "w2500", *(["down"] * n_down), "select", wait=3000)
+
+
+def pf_cfg_text(sim):
+    for rel in ("rocks/demos/pictureflow.cfg", "rocks.data/pictureflow.cfg"):
+        p = os.path.join(sim.root, ".rockbox", rel)
+        if os.path.exists(p):
+            return open(p, encoding="utf-8", errors="replace").read()
+    return ""
+
+
+def uncached_covers(sim):
+    """Remove the cached covers, so PictureFlow's background cover pass is
+    still running when the sort changes (it used to refuse: "Wait for cache")."""
+    for d, _, fs in os.walk(os.path.join(sim.root, ".rockbox")):
+        for f in fs:
+            if f.endswith(".pfraw"):
+                os.remove(os.path.join(d, f))
+
+
+def short_backlight(sim):
+    """iPod: 3 s backlight timeout, to see whether the lyrics view holds it."""
+    if sim.device != "ipod":
+        return
+    sim.stop()
+    with open(os.path.join(sim.root, ".rockbox", "config.cfg"), "a") as cfg:
+        cfg.write("\nbacklight timeout: 3\n")
+    sim.start()
+
+
+# the home screen's volume slider (Y2)
+VOLUME_SLIDER = (282, 186, 476, 236)
+
+
+def volume_slider_moved(sim):
+    """The home volume slider after the presses vs the untouched home reference
+    (the slider only: the list next to it can differ for other reasons)."""
+    shot = os.path.join(sim.dir, "shots", "home_after_volume_in_coverflow.png")
+    a = Image.open(shot).convert("RGB").crop(VOLUME_SLIDER)
+    b = Image.open(os.path.join(GOLDEN, sim.device, "home.png")).convert("RGB").crop(VOLUME_SLIDER)
+    r, g, bl = ImageChops.difference(a, b).split()
+    over = ImageChops.lighter(ImageChops.lighter(r, g), bl).point(lambda v: 255 if v > PIXEL_TOL else 0)
+    return over.histogram()[255] > 100
+
+
+def big_track_transition(sim):
+    """Play a track bigger than the Y2's old 7.25 MB memory into a short
+    interlude and a closer, on a separate disk (the shared test library
+    stays as it is). With 8 MB, Rockbox kept retrying to load the next track
+    while the big one buffered and could stall at the interlude: title shown,
+    no art, no sound (Tinashe's Popstar, tracks 11-13)."""
+    from simctl import ensure_transition_fixtures
+    sim.stop()
+    t = Sim(sim.device, work=sim.device + "-transition")
+    try:
+        t.setup(fixtures=ensure_transition_fixtures())   # fresh: no plugins from an older build
+        t.reset_state()
+        t.start()
+        mark = len(t.log_text())
+        to_album(t, 0)
+        play_from_tracklist(t, 0)
+        deadline = time.time() + 150        # 51 s of audio; the simulator plays slower
+        while time.time() < deadline:       # all three tracks started
+            if t.log_text()[mark:].count("Codec: entering run state") >= 3:
+                break
+            time.sleep(3)
+        log = t.log_text()[mark:]
+        sim.transition_codecs = log.count("Codec: entering run state")
+        sim.transition_retries = sum(1 for l in log.splitlines()
+                                     if l.startswith("Read metadata for") and "02 Interlude" in l)
+        sim.transition_failed_handles = log.count("failed to add handle")
+    finally:
+        t.stop()
+    sim.start()
+
+
+def log_mark(sim):
+    sim.log_mark = len(sim.log_text())
+
+
+def backlight_went_off(sim):
+    return "sim backlight: off" in sim.log_text()[getattr(sim, "log_mark", 0):]
 
 
 def fresh_player(sim):
@@ -153,7 +241,88 @@ def scenarios():
             lambda s: s.press("wps_context", wait=1500),
             ("shot", "wps_context_menu", []),       # Toggle Lyrics View first
             lambda s: s.press("back", wait=1500),
-            ("shot", "wps_after_menu", ["wps_time"]),
+            ("shot", "wps_after_menu", ["wps_time", "home_clock"]),   # iPod: home
+            lambda s: s.press("back", wait=COVERS),
+            ("shot", "after_wps_back", ["home_clock", "wps_time"]),   # Y2: home, iPod: Now Playing
+        ],
+        # the home menu stops at the top: up from Albums stays on Albums
+        "home_no_wrap": [
+            lambda s: s.press("up", wait=1000),
+            ("shot", "home_up_at_top", ["home_clock"]),
+        ],
+        # while something plays, Now Playing is the first home menu item
+        "now_playing_first": [
+            lambda s: to_album(s, 1),
+            lambda s: play_from_tracklist(s, 0),
+            lambda s: s.press("back", wait=3000),       # Now Playing -> cover flow
+            lambda s: s.press("back", wait=1500),       # -> home
+            ("shot", "home_while_playing", ["home_clock"]),
+        ],
+        # Now Playing: double Centre toggles the lyrics view; a single press
+        # keeps its job (Y2 play/pause, iPod browse)
+        "centre_double": [
+            lambda s: to_album(s, 1),
+            lambda s: play_from_tracklist(s, 0),
+            lambda s: s.press("centre_double", wait=1500),
+            ("shot", "lyrics_by_double_press", ["wps_time"]),
+            lambda s: s.press("centre_double", wait=1500),
+            ("shot", "wps_after_double_press", ["wps_time"]),
+            lambda s: s.press("select", wait=1500),
+            ("shot", "after_single_centre", ["wps_time", "home_clock"]),
+        ],
+        # Y2: the volume buttons work in the cover flow too ("Keypad +": the
+        # simulator turns Page Up into a screen touch on touchscreen targets;
+        # they used to
+        # work only on Now Playing and in lists); the home slider shows it
+        "volume_everywhere": [
+            lambda s: to_album(s, 0),
+            lambda s: s.device == "y2" and s.press(*(["Keypad +"] * 10), wait=1000),
+            lambda s: s.press("back", wait=1500),
+            ("shot", "home_after_volume_in_coverflow", ["home_clock"]),
+            ("expect", "the volume changed (home slider differs from the untouched home)",
+             lambda s: s.device != "y2" or volume_slider_moved(s)),
+        ],
+        # a track bigger than the old Y2 memory plays into a short interlude
+        # and on to the next track (the Popstar stall)
+        "big_track_transition": [
+            big_track_transition,
+            ("expect", "the long track, the interlude and the closer all start (no stall)",
+             lambda s: getattr(s, "transition_codecs", 0) >= 3),
+            ("expect", "the next track isn't re-read over and over (buffer big enough)",
+             lambda s: getattr(s, "transition_retries", 99) <= 2),
+        ],
+        # the sort applies at once, even while covers are still being cached
+        "sort_order": [
+            uncached_covers,
+            lambda s: s.press("select", wait=1500),          # Albums, at once
+            lambda s: s.press("pf_menu", wait=1500),
+            ("shot", "pf_menu", []),
+            lambda s: s.press("select", wait=1500),          # Sort albums by
+            ("shot", "sort_options", []),                    # top to bottom on both
+            lambda s: s.press("down", "down", "down", "select", wait=COVERS),   # Name
+            ("shot", "albums_sorted_by_name", []),
+            lambda s: s.press("back", wait=1500),            # PictureFlow saves on exit
+            ("expect", "sort saved in pictureflow.cfg",
+             lambda s: "sort albums by: name" in pf_cfg_text(s)),
+            lambda s: s.press("select", wait=COVERS),
+            ("shot", "albums_sorted_reopened", []),          # same order as before leaving
+        ],
+        # iPod: the lyrics view holds the backlight on (Y2: Android wake lock,
+        # checked on hardware; its simulator has no backlight)
+        "lyrics_awake": [
+            short_backlight,
+            lambda s: to_album(s, 1),
+            lambda s: play_from_tracklist(s, 0),
+            lyrics_on,
+            log_mark,
+            lambda s: time.sleep(8),
+            ("expect", "backlight stays on while the lyrics view shows",
+             lambda s: s.device != "ipod" or not backlight_went_off(s)),
+            lyrics_on,                                        # off
+            log_mark,
+            lambda s: time.sleep(8),
+            ("expect", "backlight times out again without the lyrics view",
+             lambda s: s.device != "ipod" or backlight_went_off(s)),
         ],
         "lyrics_wrap": [
             lambda s: to_album(s, 2),               # Midnight Sessions
@@ -190,32 +359,31 @@ SKIN_ERRORS = ("skin parse failed", "skin load failed", "image failed to load",
 
 
 def compare(actual, golden, masks):
+    """(fraction of unmasked pixels that differ, diff image or None)."""
     a = Image.open(actual).convert("RGB")
     g = Image.open(golden).convert("RGB")
     if a.size != g.size:
         return 1.0, None
-    diff = ImageChops.difference(a, g)
+    r, gr, b = ImageChops.difference(a, g).split()
+    over = ImageChops.lighter(ImageChops.lighter(r, gr), b).point(
+        lambda v: 255 if v > PIXEL_TOL else 0)
     m = Image.new("L", a.size, 255)
     d = ImageDraw.Draw(m)
     for box in masks:
         d.rectangle(box, fill=0)
-    px, mp = diff.load(), m.load()
-    bad = total = 0
-    vis = Image.new("RGB", a.size)
-    vp = vis.load()
-    for y in range(a.size[1]):
-        for x in range(a.size[0]):
-            if not mp[x, y]:
-                vp[x, y] = (40, 40, 80)
-                continue
-            total += 1
-            if max(px[x, y]) > PIXEL_TOL:
-                bad += 1
-                vp[x, y] = (255, 0, 0)
-    return bad / max(total, 1), vis
+    bad_mask = ImageChops.multiply(over, m)
+    frac = bad_mask.histogram()[255] / max(m.histogram()[255], 1)
+    vis = None
+    if frac > SHOT_TOL:
+        vis = Image.new("RGB", a.size)
+        vis.paste((40, 40, 80), mask=ImageChops.invert(m))
+        vis.paste((255, 0, 0), mask=bad_mask)
+    return frac, vis
 
 
 def run(device, names, update, keep, setup):
+    global COVERS
+    COVERS = COVERS_SETTLED if update else 1000
     sim = Sim(device)
     if setup or not os.path.isdir(sim.root):
         print(f"[{device}] building test disk (fixtures + database)...", flush=True)
@@ -233,51 +401,86 @@ def run(device, names, update, keep, setup):
             results.append((f"{name}", False, f"start failed: {e}"))
             continue
         ok_all = True
-        for step in steps:
-            if callable(step):
-                step(sim)
-                continue
-            kind = step[0]
-            if kind == "expect":
-                ok = bool(step[2](sim))
-                results.append((f"{name}: {step[1]}", ok, ""))
-                ok_all &= ok
-                continue
-            if kind == "expect_log":
-                ok = step[1] in sim.log_text()
-                results.append((f"{name}: log has '{step[1]}'", ok, ""))
-                ok_all &= ok
-                continue
-            _, shot, mask_keys = step
-            masks = [MASKS[device]["battery"]]
-            for k in mask_keys:
-                masks += MASKS[device][k]
-            out = os.path.join(sim.dir, "shots", f"{shot}.png")
-            os.makedirs(os.path.dirname(out), exist_ok=True)
-            sim.shot(out)
-            gold = os.path.join(gdir, f"{shot}.png")
-            if update or not os.path.exists(gold):
-                shutil.copy(out, gold)
-                results.append((f"{name}: {shot}", True, "reference written"))
-                continue
-            frac, vis = compare(out, gold, masks)
-            ok = frac <= SHOT_TOL
-            ok_all &= ok
-            detail = f"{frac * 100:.2f}% pixels differ"
-            if not ok:
-                os.makedirs(FAILDIR, exist_ok=True)
-                base = os.path.join(FAILDIR, f"{device}_{shot}")
-                shutil.copy(out, base + "_actual.png")
-                shutil.copy(gold, base + "_expected.png")
-                if vis:
-                    vis.save(base + "_diff.png")
-            results.append((f"{name}: {shot}", ok, detail))
+        try:
+            ok_all = run_steps(sim, name, steps, device, gdir, update, results)
+        except Exception as e:      # one broken scenario mustn't stop the rest
+            results.append((f"{name}", False, f"{type(e).__name__}: {e}"))
+            ok_all = False
         errs = [l for l in sim.log_text().splitlines() if l.startswith(SKIN_ERRORS)]
         results.append((f"{name}: no skin errors", not errs, "; ".join(errs[:3])))
         if not keep:
             sim.stop()
     sim.stop()
     return results
+
+
+def run_steps(sim, name, steps, device, gdir, update, results):
+    ok_all = True
+    for step in steps:
+        if callable(step):
+            step(sim)
+            continue
+        kind = step[0]
+        if kind == "expect":
+            ok = bool(step[2](sim))
+            results.append((f"{name}: {step[1]}", ok, ""))
+            ok_all &= ok
+            continue
+        if kind == "expect_log":
+            ok = step[1] in sim.log_text()
+            results.append((f"{name}: log has '{step[1]}'", ok, ""))
+            ok_all &= ok
+            continue
+        _, shot, mask_keys = step
+        masks = [MASKS[device]["battery"]]
+        for k in mask_keys:
+            masks += MASKS[device][k]
+        out = os.path.join(sim.dir, "shots", f"{shot}.png")
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        gold = os.path.join(gdir, f"{shot}.png")
+        if update or not os.path.exists(gold):
+            sim.shot(out)
+            shutil.copy(out, gold)
+            results.append((f"{name}: {shot}", True, "reference written"))
+            continue
+        deadline = time.time() + SHOT_DEADLINE
+        while True:
+            sim.shot(out)
+            frac, vis = compare(out, gold, masks)
+            if frac <= SHOT_TOL or time.time() >= deadline:
+                break
+            time.sleep(SHOT_RETRY)
+        ok = frac <= SHOT_TOL
+        ok_all &= ok
+        detail = f"{frac * 100:.2f}% pixels differ"
+        if not ok:
+            os.makedirs(FAILDIR, exist_ok=True)
+            base = os.path.join(FAILDIR, f"{device}_{shot}")
+            shutil.copy(out, base + "_actual.png")
+            shutil.copy(gold, base + "_expected.png")
+            if vis:
+                vis.save(base + "_diff.png")
+        results.append((f"{name}: {shot}", ok, detail))
+    return ok_all
+
+
+def run_parallel(args):
+    """Both devices at once, each in its own process; output kept per device."""
+    import subprocess
+    from simctl import ensure_fixtures
+    ensure_fixtures()               # shared by both: build it once, first
+    t0 = time.time()
+    procs = {dev: subprocess.Popen([sys.executable, "-I", os.path.abspath(__file__), "--device", dev] + args,
+                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+             for dev in ("ipod", "y2")}
+    failed = 0
+    for dev, p in procs.items():
+        out, _ = p.communicate()
+        print("\n".join(l for l in out.splitlines() if not l.startswith("UI tests:")))
+        failed += p.returncode != 0
+    print(f"[both] {time.time() - t0:.0f}s")
+    print("UI tests:", "all passed" if not failed else "FAILED (see above)")
+    return 1 if failed else 0
 
 
 def main():
@@ -290,8 +493,10 @@ def main():
                     help="reuse the test disk from the last run")
     a = ap.parse_args()
     names = set(a.only.split(",")) if a.only else None
+    if not a.device:
+        return run_parallel(sys.argv[1:])
     failed = 0
-    for dev in ([a.device] if a.device else ["ipod", "y2"]):
+    for dev in [a.device]:
         t0 = time.time()
         for test, ok, detail in run(dev, names, a.update, a.keep, a.setup):
             print(f"{'PASS' if ok else 'FAIL'} [{dev}] {test}" + (f"  ({detail})" if detail else ""))

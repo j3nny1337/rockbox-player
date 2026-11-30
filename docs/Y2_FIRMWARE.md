@@ -17,13 +17,19 @@ it didn't generate):
 | Added to `libmisc.so` | From |
 |---|---|
 | Adwaitapod 480x360 theme, icons, fonts | `themes/y2/.rockbox` (+ the original download's non-font files) |
-| `config.cfg` | `tools/y2fw/device_config.py`: `config/y2.cfg` + V2.5's storage/system defaults + database auto update on |
+| `config.cfg` | `tools/y2fw/device_config.py`: `config/y2.cfg` + V2.5's storage/system defaults + database auto update off |
 | artist photos, genre tiles | `$RB_DATA/pictureflow` |
 | `rockbox-player-build.txt` | which build this is (`tools/y2/y2.py check` reads it) |
 
-With auto update on and no database yet, our core builds the database on the
-first idle moment after boot and commits it straight away unless music is
-playing (`apps/tagcache.c`, both trees). No "Initialize Now", no restart.
+Database auto update stays **off**, as in V2.5. v1.1 turned it on so the first
+boot could build the database by itself (`apps/tagcache.c`, both trees, still
+there for players that have it on). On the Y2 that went wrong twice: booted
+without the card, it built and saved an empty database; and with a full
+database, the update that starts with every boot took Rockbox down within
+20 seconds, so V2.5's relaunch guard held a black screen. The simulator, with
+the same 14,253-file library, doesn't crash, so the device check
+(`check_runtime.py`) refuses a shipped config with auto update on. Build the
+database once: Initialize Now, then restart.
 
 Everything else is byte-identical to the official release: boot images,
 partition files, every other system file, and `Rockbox.apk` with its
@@ -87,7 +93,27 @@ in version strings and the dark default theme, so v1.0 applied unchanged.
 
 The NDK and build-tools are x86_64 and run under Rosetta.
 
+## Memory
+
+The Y2 target is configured with 32 MB (`tools/configure`, target 201; V2.5
+uses 8). Rockbox allocates one static block of that size minus 768 KB for
+fonts, the theme, plugins' buffers and the playback buffer; at 8 MB that block
+was smaller than a single ~20 MB FLAC, and playback could stall at the next
+track. Plugins are built against the memory size, so the Y2's plugin API
+version is 274: a plugin built for the 8 MB core is refused ("incompatible")
+rather than crashing. After flashing a firmware from before this change, run
+`tools/y2/y2.py update` before opening the cover flow.
+
 ## Installing it
+
+**A reflash replaces the core, not the setup.** V2.5 unpacks `libmisc.so` into
+`/sdcard/.rockbox` only when its resource marker is missing or outdated (the
+marker version is in the APK, which we don't change), and the install keeps
+internal storage despite the Updater's warning (seen on hardware, 2026-11-30).
+So a player keeps the theme files, pictureflow images and `config.cfg` of its
+first install; core fixes apply, setup changes don't. `tools/y2/y2.py settings`
+brings the settings up to date; a theme change needs the files copied the same
+way (or a fresh install after deleting `.rockbox`).
 
 `tools/y2/y2.py guide` (docs/INSTALL.md). The write itself is done by the
 Innioasis Y2 Install Tool, like the official package. Like any V2.5 install it

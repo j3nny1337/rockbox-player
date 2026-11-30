@@ -203,15 +203,20 @@ def main():
         os.makedirs(os.path.join(o, d), exist_ok=True)
 
     strips = {}
+    hits = {sub: 0 for sub in a.sub}
     for ext in ("wps", "sbs"):
         src = a.wps if (ext == "wps" and a.wps) else os.path.join(s, "wps", f"{t}.{ext}")
         text = scale_skin(open(src, encoding="utf-8").read(), strips)
         for sub in a.sub:
             old, new = sub.split("::", 1)
             print(f"  {ext}: {text.count(old)}x {old!r} -> {new!r}")
+            hits[sub] += text.count(old)
             text = text.replace(old, new)
         open(os.path.join(o, "wps", f"{t}.{ext}"), "w", encoding="utf-8").write(text)
         print(f"scaled {t}.{ext}")
+    unused = [sub for sub, n in hits.items() if n == 0]
+    if unused:      # the theme changed: a fix would silently not apply
+        raise SystemExit(f"--sub matched nothing: {unused}")
     cfg = open(os.path.join(s, "themes", f"{t}.cfg"), encoding="utf-8").read()
     open(os.path.join(o, "themes", f"{t}.cfg"), "w", encoding="utf-8").write(scale_cfg(cfg))
 
