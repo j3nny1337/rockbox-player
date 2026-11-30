@@ -43,4 +43,10 @@ echo "== firmware package"
 $PY -I ${0:A:h}/make_rom.py --official $Y2_OFFICIAL_ROM --vanilla $Y2_VANILLA_TREE/build-android \
   --ours $Y2_TREE/build-android --out $OUT --label "Rockbox Y2 V2.5 + lyrics/cover-flow ($ver)" \
   --rockbox-dir $stage/rockbox --config $stage/config.cfg --pictureflow $RB_DATA/pictureflow
+echo "== device model: every resource path resolves where V2.5 puts files on the player"
+if ! $PY -I ${0:A:h}/check_runtime.py --rom $OUT/rom_y2.zip --baseline $Y2_OFFICIAL_ROM --tree $Y2_TREE; then
+  /usr/bin/trash $OUT     # don't leave a package that would fail on the player
+  echo "FAIL firmware package removed: see above"
+  exit 1
+fi
 echo "PASS firmware package: $OUT/rom_y2.zip"

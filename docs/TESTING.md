@@ -109,3 +109,24 @@ firmware package. Catches code that only compiles in the simulator. Checks:
 the unmodified V2.5 build matches the official core, codecs unchanged, e2fsck
 on the new system image, read-back of the swapped files. See docs/Y2_FIRMWARE.md.
 
+
+### Device model — `tools/y2fw/check_runtime.py` (runs at the end of every build)
+
+The simulator keeps plugins and resources in different places from the Y2, so a
+path can pass every UI test and fail on the player. v1.1 did exactly that: the
+cover-flow entries opened PictureFlow from the app's data directory, which V2.5
+no longer fills ("Can't open /data/.../pictureflow.rock").
+
+This check models the player instead: where the V2.5 app unpacks `libmisc.so`
+(and the viewers it copies on the next boot), and how the core maps `/.rockbox`
+paths, both read from the V2.5 source so the model can't drift silently. It then
+resolves every resource path compiled into the core and every plugin, every
+file `config.cfg` names, and every image and font the selected skins load. It
+fails on any path that doesn't resolve on the player (or only from the second
+boot) unless the official V2.5 package has the same gap, and on anything that
+would make the app unpack `libmisc.so` on every boot or replace the shipped
+`config.cfg`. A failing package is moved to the Trash. Unit tests
+(`test_check_runtime`) replay the v1.1 bug and each kind of failure.
+
+Not covered: paths assembled at run time from settings, button timing and
+anything else that needs the hardware (docs/INSTALL.md checklist).

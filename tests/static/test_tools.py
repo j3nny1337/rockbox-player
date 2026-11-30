@@ -22,6 +22,7 @@ import sparse  # noqa: E402
 from make_rom import patch_zip  # noqa: E402
 import card_sync  # noqa: E402
 import device_config  # noqa: E402
+import check_runtime  # noqa: E402
 
 failures = checks = 0
 
@@ -294,9 +295,102 @@ def test_device_config():
     eq([k for k in cfg if k not in known], [], "every setting name exists in settings_list.c")
 
 
+def _libmisc(files):
+    import io
+    import zipfile
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        for name, data in files.items():
+            z.writestr(name, data)
+    return out.getvalue()
+
+
+def test_check_runtime():
+    """The device model catches paths that work in the simulator but not on the Y2."""
+    share = "/data/data/org.rockbox/app_rockbox/rockbox"
+    m = {"extract_dir": "/storage/sdcard0/.rockbox", "extract_sd_dir": "/storage/sdcard0/.rockbox",
+         "viewers_src": "/storage/sdcard0/.rockbox/rocks/viewers", "viewers_dst": share + "/rocks/viewers",
+         "user_dir": "/sdcard/.rockbox", "share": share, "library": "/data/data/org.rockbox/app_rockbox",
+         "binary": "/data/data/org.rockbox/lib", "rockbox_dir": "/.rockbox", "marker": "m.txt",
+         "config_mark": "# y2 config version: ", "shortcuts_mark": "# y2 shortcuts version: ",
+         "required": ["rocks/demos/pictureflow.rock"]}
+    skin = "%xl(A,a.bmp,0,0)\n%Fl(2,f.fnt,1)\n%X(back.bmp)\n"
+    good = {
+        ".rockbox/rocks/demos/pictureflow.rock": b"\0/.rockbox/pictureflow/%s/%08x.jpg\0",
+        ".rockbox/rocks/viewers/view_text.rock": b"",
+        ".rockbox/pictureflow/artists/0000abcd.jpg": b"",
+        ".rockbox/config.cfg": b"wps: /.rockbox/wps/t.wps\nfont: /.rockbox/fonts/f.fnt\n"
+                               b"start directory: /storage/sdcard1/Music/\n",
+        ".rockbox/wps/t.wps": skin.encode(),
+        ".rockbox/wps/t/a.bmp": b"", ".rockbox/wps/t/back.bmp": b"",
+        ".rockbox/fonts/f.fnt": b"",
+    }
+    libs = ["librockbox.so", "libmisc.so", "libmp3.so"]
+
+    def run(core_paths, files=good, base_paths=(), base_files=good):
+        core = b"\0".join(p.encode() for p in core_paths)
+        ours, z, names = check_runtime.analyse(m, libs, core, _libmisc(files))
+        base, _, _ = check_runtime.analyse(m, libs, b"\0".join(p.encode() for p in base_paths), _libmisc(base_files))
+        return check_runtime.report(ours, base, check_runtime.app_checks(m, z, names)), ours
+
+    # v1.1's bug: the core opened PictureFlow from the app's data dir; V2.5 unpacks it to /sdcard
+    (fails, _), _ = run([share + "/rocks/demos/pictureflow.rock"])
+    check(any("pictureflow.rock" in f and "not on the player" in f for f in fails), "v1.1 cover-flow path fails")
+    (fails, _), ours = run(["/.rockbox/rocks/demos/pictureflow.rock"])
+    eq(fails, [], "fixed cover-flow path passes")
+    eq(ours["/.rockbox/rocks/demos/pictureflow.rock"][0], "ok", "/.rockbox maps to /sdcard/.rockbox")
+    eq(ours["/.rockbox/pictureflow"][0], "ok", "run-time image folder (%s/%08x.jpg) found")
+    eq(ours["/.rockbox/wps/t/a.bmp"][0], "ok", "skin image found next to the skin")
+    check("/storage/sdcard1/Music" not in ours, "card paths aren't firmware resources")
+    # the same gap in the official package is upstream behaviour: listed, not failed
+    (fails, known), _ = run([share + "/rocks/apps/x.rock"], base_paths=[share + "/rocks/apps/x.rock"])
+    eq(fails, [], "upstream gap doesn't fail")
+    eq([k[0] for k in known], [share + "/rocks/apps/x.rock"], "upstream gap listed")
+    # viewers reach the app data dir only on the second boot (the copy runs before the unzip)
+    (fails, _), ours = run([share + "/rocks/viewers/view_text.rock"])
+    eq(ours[share + "/rocks/viewers/view_text.rock"][0], "second boot", "viewer copy modelled")
+    check(any("second boot" in f for f in fails), "new second-boot-only path fails")
+    # codecs/plugins under the binary path fall back to /system/lib
+    (fails, _), _ = run(["/data/data/org.rockbox/lib/libmp3.so"])
+    eq(fails, [], "binary path falls back to /system/lib")
+    # things the skin and config.cfg load
+    broken = dict(good)
+    del broken[".rockbox/wps/t/a.bmp"]
+    (fails, _), _ = run([], broken)
+    check(any("/.rockbox/wps/t/a.bmp" in f for f in fails), "missing skin image fails")
+    broken = {k: v for k, v in good.items() if not k.startswith(".rockbox/pictureflow/")}
+    (fails, _), _ = run([], broken)
+    check(any("/.rockbox/pictureflow" in f for f in fails), "missing cover-flow image folder fails")
+    broken = dict(good)
+    del broken[".rockbox/fonts/f.fnt"]
+    (fails, _), _ = run([], broken)
+    check(any("f.fnt" in f for f in fails), "missing font fails")
+    # the app's own rules for libmisc.so
+    broken = {k: v for k, v in good.items() if k != ".rockbox/rocks/demos/pictureflow.rock"}
+    (fails, _), _ = run([], broken)
+    check(any("every boot" in f for f in fails), "missing required file (re-unpack every boot) fails")
+    broken = dict(good)
+    broken[".rockbox/config.cfg"] = b"# y2 config version: 27\n" + good[".rockbox/config.cfg"]
+    (fails, _), _ = run([], broken)
+    check(any("would replace it" in f for f in fails), "config.cfg the app would overwrite fails")
+
+    # the model read from the real V2.5 source matches what the tests above assume
+    import subprocess
+    tree = subprocess.run(["zsh", "-c", f"source {REPO}/tools/env.sh; print -r -- $Y2_TREE"],
+                          capture_output=True, text=True).stdout.strip()
+    if not os.path.exists(os.path.join(tree, "build-android", "autoconf.h")):
+        print("  (skipped device model: no Y2 device build)")
+        return
+    real = check_runtime.read_model(tree)
+    for k in ("extract_dir", "viewers_dst", "user_dir", "share", "binary", "rockbox_dir",
+              "config_mark", "shortcuts_mark"):
+        eq(real[k], m[k], f"V2.5 model: {k}")
+    check("rocks/demos/pictureflow.rock" in real["required"], "V2.5 model: required files read")
+
+
 if __name__ == "__main__":
     for t in (test_themescale, test_fntscale_roundtrip, test_library_helpers, test_sparse, test_patch_zip,
-              test_patch_zip_add, test_card_names, test_card_sync, test_device_config):
+              test_patch_zip_add, test_card_names, test_card_sync, test_device_config, test_check_runtime):
         t()
     print(f"{'PASS' if not failures else 'FAIL'} tools unit tests: {checks} checks, {failures} failed")
     sys.exit(1 if failures else 0)

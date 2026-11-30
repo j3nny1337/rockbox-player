@@ -57,6 +57,11 @@ e2fsck on the new image, reads both files back from the final sparse image,
 and keeps the official timestamps, so the same source always gives the same
 `rom_y2.zip`.
 
+Last, `check_runtime.py` checks the package against a model of the player:
+every path the core, the plugins, `config.cfg` and the skins use must resolve
+where V2.5 actually puts files (`/sdcard/.rockbox`, not the simulator's layout).
+See docs/TESTING.md.
+
 ## Inputs (paths in `tools/env.sh`)
 
 | | Where | Notes |

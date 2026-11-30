@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Fix (Y2): the home-screen cover-flow entries said "Can't open .../pictureflow.rock".
+  V2.5 unpacks plugins to /sdcard/.rockbox, not the app's data directory the
+  core looked in; they now open it from where V2.5 puts it, like V2.5's own
+  PictureFlow shortcut. iPod unchanged.
+- Tests: `tools/y2fw/check_runtime.py` checks every firmware package against a
+  model of where V2.5 puts files on the player (core and plugin paths,
+  config.cfg, skin images and fonts, the app's unpack rules). Runs in every
+  build; a failing package is discarded. It fails on v1.1 and passes the fix.
+
 ## v1.1 — 2026-11-29 — Y2 on Rockbox Y2 V2.5, automated install
 
 - Y2 tree moved onto the V2.5 source (branch `lyrics-coverflow-v2.5`); v1.0
