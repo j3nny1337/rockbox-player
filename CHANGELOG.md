@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.2 — 2026-11-30 — Y2 playback stall, cover flow, Now Playing, faster tests
 
 - Fix (Y2): playback could stall at the next track (title shown, no album art,
   no sound until skipping back and forth), e.g. Tinashe's Popstar at the
