@@ -172,7 +172,23 @@ def main():
         changed = sorted(n for n in ours if van.get(n) != ours[n] and n not in IGNORE)
         replace = {n: ours[n] for n in changed if n in off}
         skipped = [n for n in changed if n not in off]
-        print(f"resources: {len(replace)} replaced, {len(skipped)} not shipped by the official package: {skipped}")
+        # the official package keeps some plugins in other folders than the
+        # build (e.g. rocks/credits.rock for rocks/viewers/credits.rock): match
+        # those by file name, so no plugin in the package is from another build
+        by_base = {}
+        for n in ours:
+            if n.endswith((".rock", ".ovl")):
+                by_base.setdefault(n.rsplit("/", 1)[-1], []).append(n)
+        moved = []
+        for n in sorted(off):
+            if n.endswith((".rock", ".ovl")) and n not in ours:
+                cands = by_base.get(n.rsplit("/", 1)[-1], [])
+                if len(cands) == 1 and cands[0] in changed:
+                    replace[n] = ours[cands[0]]
+                    moved.append(n)
+        skipped = [n for n in skipped if n.rsplit("/", 1)[-1] not in {m.rsplit("/", 1)[-1] for m in moved}]
+        print(f"resources: {len(replace)} replaced ({len(moved)} plugins matched by name in other folders), "
+              f"{len(skipped)} not shipped by the official package: {skipped}")
         ship = {}
         for d in a.rockbox_dir:
             ship.update(tree_files(d, ".rockbox/"))
@@ -190,6 +206,17 @@ def main():
         if final.testzip() is not None:
             raise SystemExit("patched libmisc.so is corrupt")
         names = set(final.namelist())
+        # every plugin must come from our build when the build changed it:
+        # the core refuses plugins of another API version
+        stale = []
+        for n in names:
+            if n.endswith((".rock", ".ovl")):
+                cands = [n] if n in ours else by_base.get(n.rsplit("/", 1)[-1], [])
+                if any(c in changed for c in cands) and final.read(n) not in [ours[c] for c in cands]:
+                    stale.append(n)
+        if stale:
+            raise SystemExit(f"plugins from another build left in the package: {sorted(stale)}")
+        print("plugins: all from this build")
         if ".rockbox/config.cfg" in names:
             # every file the shipped settings point at must be in the package
             for line in final.read(".rockbox/config.cfg").decode().splitlines():
