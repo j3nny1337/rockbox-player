@@ -106,6 +106,8 @@ INTENTIONAL = [
     "Now Playing menu); Y2 = fixed Now Playing menu item after Toggle Lyrics View.",
     "PictureFlow track list on the Y2: holding Centre opens the track menu (extra "
     "key mapping); the iPod's standard list mapping (hold Select) already does.",
+    "Y2 only: FM radio opens MediaTek's FM app from native code (V2.5's launcher "
+    "picked the stock FM screen, which other apps can't start).",
     "Y2 only: volume buttons move a whole Android stream step per press "
     "(volume-steps.h; Rockbox's 1 dB step was inaudible there).",
     "Y2 only: 32 MB memory and plugin API 274 (V2.5 used 8 MB; iPod builds have 64), "

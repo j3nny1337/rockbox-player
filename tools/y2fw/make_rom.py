@@ -34,6 +34,7 @@ import zipfile
 
 sys.path.insert(0, os.path.dirname(__file__))
 import sparse  # noqa: E402
+import axml  # noqa: E402
 
 OFFICIAL_SHA256 = "bbdd139a9a52f90570ef04dec4aeb143a361a1d28a90f7be6d37d44c554bee9a"
 E2 = "/opt/homebrew/opt/e2fsprogs/sbin"
@@ -165,6 +166,23 @@ def main():
                 if open(p, "rb").read() != open(q, "rb").read():
                     raise SystemExit(f"codec {c} changed: the package would need its /system/lib copy too")
         print("codecs unchanged")
+
+        # FM radio: our core starts MediaTek's FM app itself, because the
+        # stock Innioasis FM screen V2.5 tries first can't be started by
+        # another app (not exported); check both still hold for this image
+        fm = {}
+        for apk, cls in (("/app/FMRadio.apk", "com.mediatek.FMRadio.FMRadioActivity"),
+                         ("/priv-app/MyLauncher.apk", "com.innioasis.y1.fm.FMMainActivity")):
+            with zipfile.ZipFile(io.BytesIO(dump(raw, apk, os.path.join(work, "fm.apk")))) as z:
+                acts = axml.components(z.read("AndroidManifest.xml"))["activities"]
+            fm[cls] = acts.get(cls)
+        mtk = fm["com.mediatek.FMRadio.FMRadioActivity"]
+        if not mtk or not axml.startable_by_others(mtk):
+            raise SystemExit("FM radio: com.mediatek.FMRadio/.FMRadioActivity missing or not startable")
+        stock = fm["com.innioasis.y1.fm.FMMainActivity"]
+        print("FM radio: MediaTek FMRadioActivity startable; stock FM screen "
+              + ("not exported (as expected)" if stock and not axml.startable_by_others(stock)
+                 else "now startable or gone: V2.5's own launcher may work, check"))
 
         van = zip_members(os.path.join(a.vanilla, "rockbox.zip"))
         ours = zip_members(os.path.join(a.ours, "rockbox.zip"))

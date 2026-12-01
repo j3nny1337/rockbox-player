@@ -256,7 +256,9 @@ class Sim:
         if os.path.exists(bmp):
             os.remove(bmp)
         self.send(f"shot {bmp}")
-        for _ in range(100):
+        # up to ~30 s: on first boot the simulator is building its database,
+        # and the full suite runs both devices and the device build at once
+        for _ in range(300):
             if os.path.exists(bmp) and os.path.getsize(bmp) > 0:
                 s1 = os.path.getsize(bmp)
                 time.sleep(0.15)

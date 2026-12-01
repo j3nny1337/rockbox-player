@@ -478,6 +478,10 @@ def test_y2_memory():
     misc = open(os.path.join(tree, "apps", "misc.c"), encoding="utf-8").read()
     check("android_volume_steps(global_status.volume" in misc,
           "Y2 volume buttons move whole Android stream steps")
+    ext = open(os.path.join(tree, "firmware", "target", "hosted", "android", "external-apps-android.c"),
+               encoding="utf-8").read()
+    check('"com.mediatek.FMRadio.FMRadioActivity"' in ext and "start_activity(env_ptr" in ext,
+          "Y2 FM radio starts MediaTek's FM app itself (the stock FM screen isn't exported)")
     conf = open(os.path.join(tree, "tools", "configure"), encoding="utf-8", errors="replace").read()
     block = conf[conf.index("   201|android)"):]
     block = block[:block.index(";;")]

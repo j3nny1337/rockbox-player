@@ -1,5 +1,20 @@
 # Changelog
 
+## v1.3.2 — 2026-12-01 — Y2 FM radio
+
+- Fix (Y2): FM radio did nothing. V2.5's launcher tries the stock Innioasis
+  FM screen first (com.innioasis.y2/com.innioasis.y1.fm.FMMainActivity); it
+  exists, so it was picked, but it isn't exported (the stock app runs as the
+  system user), so Android refused to start it from Rockbox, after a 250 ms
+  delay where the error only reached the log. Rockbox now starts MediaTek's
+  FM app (com.mediatek.FMRadio, in the firmware, startable by any app)
+  directly and logs the result ("FMRadio:native start" in the Y2 log); the
+  old launcher stays as the fallback. The firmware build checks both
+  manifests (tools/y2fw/axml.py), so a different base image can't silently
+  break it again.
+- card_sync: card names compared in NFC (macOS lists FAT names as NFD:
+  --delete would have removed 309 files with accented/Korean names).
+
 ## v1.3.1 — 2026-12-01 — Y2 volume buttons
 
 - Fix (Y2): the volume buttons seemed to work only with the screen off. Awake,
