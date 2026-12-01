@@ -112,7 +112,7 @@ INTENTIONAL = [
     "picked the stock FM screen, which other apps can't start).",
     "Y2 only: volume buttons move a whole Android stream step per press "
     "(volume-steps.h; Rockbox's 1 dB step was inaudible there).",
-    "Y2 only: 32 MB memory and plugin API 274 (V2.5 used 8 MB; iPod builds have 64), "
+    "Y2 only: 32 MB memory and plugin API 275 (V2.5 used 8 MB; iPod builds have 64; 275: FM input), "
     "settings_list hotkey table entry, configure/lcd-common simulator fixes "
     "for macOS, first-album-name fix in its (older) PictureFlow.",
     "Missing artist/genre picture: iPod shows Rockbox's '?' slide; the Y2 project "

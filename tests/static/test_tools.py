@@ -538,7 +538,7 @@ def test_y2_memory():
                f"{b} configured with 32 MB (rerun configure)")
     api = int(re.search(r"#define PLUGIN_API_VERSION (\d+)",
                         open(os.path.join(tree, "apps", "plugin.h")).read()).group(1))
-    check(api >= 274, f"plugin API {api} >= 274 (8 MB plugins refused, not crashing)")
+    check(api >= 275, f"plugin API {api} >= 275 (8 MB and pre-FM-radio plugins refused, not crashing)")
 
 
 if __name__ == "__main__":
