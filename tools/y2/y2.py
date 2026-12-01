@@ -417,7 +417,7 @@ def managed_settings():
 # missing from the player's config.cfg is at its default. Defaults of the
 # settings we manage, from apps/settings_list.c (the Y2 has no scroll wheel
 # flag, so its list order defaults to descending).
-DEFAULTS = {"show icons": "on", "ui viewport": "-", "volume display": "graphic",
+DEFAULTS = {"fms": "-", "fm_region": "eu", "show icons": "on", "ui viewport": "-", "volume display": "graphic",
             "battery display": "graphic", "list order": "descending",
             "tagcache_autoupdate": "off", "statusbar": "top", "scrollbar": "left"}
 

@@ -1,5 +1,27 @@
 # Changelog
 
+## v1.4 — 2026-12-01 — Y2 FM radio in Rockbox
+
+- Y2: Rockbox's own FM radio replaces MediaTek's app (Home > FM Radio). The
+  wheel tunes, Prev/Next go through your favourites (held: seek to the next
+  station), Centre adds/removes a favourite (no naming, saved at once, kept in
+  frequency order), held Centre opens the radio menu, Play/Pause mutes the
+  radio (it used to toggle the music behind MediaTek's app), Back leaves with
+  the radio playing. US region (87.9-107.9 MHz, 200 kHz steps).
+- New FM screen in the Adwaitapod style: the frequency on a tile where the
+  album art goes, station/favourite, stereo/mono, a signal meter, and the
+  dial position on the slider (themes/ipod/*.fms, scaled for the Y2; the
+  light font gets a drawn '.').
+- Reception: the receiver gets US 75 us de-emphasis, the headphone aerial
+  is selected explicitly, seek stops at weaker stations than MediaTek's,
+  Force Mono in the menu for weak ones.
+- Driver: MediaTek MT6627 through /dev/fm (ioctls taken from the firmware's
+  libfmmt6627.so), audio through MediaTek's FM MediaPlayer; the package gives
+  Rockbox the media group for /dev/fm. Logs to the Y2 log.
+- Radio volume uses whole Android steps too.
+- Tests: fm_radio UI scenario (tune, favourite, seek, favourites, mute, menu,
+  restart); driver/package/theme checks.
+
 ## v1.3.2 — 2026-12-01 — Y2 FM radio
 
 - Fix (Y2): FM radio did nothing. V2.5's launcher tries the stock Innioasis

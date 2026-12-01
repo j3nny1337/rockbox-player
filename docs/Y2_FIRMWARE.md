@@ -104,6 +104,40 @@ version is 274: a plugin built for the 8 MB core is refused ("incompatible")
 rather than crashing. After flashing a firmware from before this change, run
 `tools/y2/y2.py update` before opening the cover flow.
 
+## FM radio
+
+Rockbox's own radio screen drives the MediaTek MT6627 receiver
+(`firmware/target/hosted/android/radio-android.c`, `CONFIG_TUNER MT6627`):
+
+- **Tuning** through `/dev/fm` with MediaTek's ioctls (`_IOWR(0xf5, nr, ptr)`,
+  the numbers compiled into `/system/lib/libfmmt6627.so`; frequencies in
+  100 kHz units, `struct fm_tune_parm` = err, band, space, hilo, u16 freq).
+- **Audio** through MediaTek's FM player: an Android `MediaPlayer` on
+  `MEDIATEK://MEDIAPLAYER_PLAYERTYPE_FM` (what MediaTek's FM app does), on the
+  music stream, so the volume buttons work as for music.
+- **Access**: `/dev/fm` is `0660 system:media`. The package adds
+  `/system/etc/permissions/rockbox-fm.xml`, which gives the system apps holding
+  `SET_TIME` (Rockbox is one) the `media` group, like `ACCESS_MTK_MMHW` does
+  for MediaTek's app. It takes effect from the first boot after flashing.
+- **De-emphasis**: `/system/etc/fmr/mt6627_fm_cust.cfg` is set to 75 µs (US);
+  MediaTek ships 50 µs (China), which sounds harsh on US stations.
+- **Seek** stops at -95 dBm (`TUNED_RSSI`), lower than MediaTek's own seek, so
+  weak local stations aren't skipped; the screen's signal meter shows the rest.
+  Force Mono (radio menu) cuts the hiss on weak stations.
+- **Log**: power-up, the audio player and every seek stop go to the Y2 log
+  (`FMRadio:native ...` in `y2_rockbox_v99_runtime_completion_marker.txt`).
+
+Checked only on the simulator so far; on the device, confirm and adjust in
+`radio-android.c` if needed: the stereo flag's value (`FM_GET_IS_STEREO`), the
+mono/stereo and antenna values, the signal scale (`MT6627_RSSI_MIN/MAX`) and
+the seek threshold. The Y2 runs adb as root (`ro.secure=0`), so with Android's
+platform tools these can be tried live (`adb shell`).
+
+Controls: wheel tunes; Prev/Next go through the favourites, held they seek;
+Centre makes the station a favourite (or not); held Centre is the radio menu;
+Play/Pause mutes; Back leaves with the radio playing, held Back lists the
+favourites. Favourites are saved in `/.rockbox/fmpresets/favourites.fmr`.
+
 ## Installing it
 
 **A reflash replaces the core, not the setup.** V2.5 unpacks `libmisc.so` into

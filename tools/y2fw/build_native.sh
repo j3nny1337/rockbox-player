@@ -22,8 +22,9 @@ mkdir -p $BUILD
 cd $BUILD
 # (re)configure when there is no Makefile or tools/configure changed since
 # (e.g. the memory size): the settings are compiled in, so rebuild from clean
-if [ ! -f Makefile ] || [ $TREE/tools/configure -nt Makefile ]; then
-  [ -f Makefile ] && { echo "tools/configure changed: reconfiguring and rebuilding from clean"; make clean >/dev/null 2>&1 || true; }
+# (or the target's config header: its features decide the language strings)
+if [ ! -f Makefile ] || [ $TREE/tools/configure -nt Makefile ] || [ $TREE/firmware/export/config/android.h -nt Makefile ]; then
+  [ -f Makefile ] && { echo "tools/configure or the target config changed: reconfiguring and rebuilding from clean"; make clean >/dev/null 2>&1 || true; }
   # 201 = Innioasis Y2 (Android), then the 480x360 screen size
   printf '201\n480\n360\n' | $TREE/tools/configure > configure.log 2>&1 || { tail -20 configure.log; exit 1; }
 fi

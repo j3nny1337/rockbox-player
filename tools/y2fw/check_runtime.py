@@ -55,6 +55,11 @@ RESOURCE_DIRS = {"rocks", "apps", "demos", "games", "viewers", "langs", "themes"
                  "fonts", "icons", "backdrops", "pictureflow"}
 TEMPLATE_EXT = {"jpg", "jpeg", "png", "bmp"}   # images found by name at run time
 CARD_PREFIX = "/storage/sdcard1"       # the microSD: music, not firmware resources
+# folders the core makes itself before using them (so not shipped: an update
+# would otherwise overwrite what's saved in them)
+CREATED_BY_CORE = {
+    "/.rockbox/fmpresets": "the FM radio makes it when its screen opens (favourites.fmr)",
+}
 
 
 class ModelError(SystemExit):
@@ -288,7 +293,7 @@ def report(ours, base, ours_app_errs):
     fails = list(ours_app_errs)
     new_missing, known, late = [], [], []
     for p, (st, where) in sorted(ours.items()):
-        if st == "ok":
+        if st == "ok" or p in CREATED_BY_CORE:
             continue
         bst = base.get(p, (None,))[0]
         rank = {"ok": 0, "second boot": 1, "missing": 2}

@@ -143,7 +143,8 @@ class Sim:
             raise RuntimeError("database wasn't committed")
 
     def reset_state(self):
-        """Forget settings changes, resume position, PictureFlow position."""
+        """Forget settings changes, resume position, PictureFlow position,
+        FM favourites."""
         rb = os.path.join(self.root, ".rockbox")
         self.write_config()
         for f in ("nvram.bin", ".playlist_control", "most-recent.bmark",
@@ -151,6 +152,9 @@ class Sim:
             p = os.path.join(rb, f)
             if os.path.exists(p):
                 os.remove(p)
+        # FM radio favourites
+        if os.path.isdir(os.path.join(rb, "fmpresets")):
+            shutil.rmtree(os.path.join(rb, "fmpresets"))
 
     # ------------------------------------------------------------ process
     def running(self):

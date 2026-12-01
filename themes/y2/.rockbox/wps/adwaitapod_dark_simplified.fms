@@ -1,0 +1,89 @@
+#
+#  Adwaitapod FM radio screen (rockbox-player). The original theme has none.
+#  Laid out like Now Playing: a rounded tile where the album art goes, with
+#  the frequency in the big light font; station, favourite and signal on the
+#  right; the dial position on the bottom slider.
+#
+#  Y2 only (the iPod has no tuner). Drawn at 320x240 like the rest of
+#  themes/ipod and scaled to 480x360 by tools/theme/build_y2_theme.sh.
+#
+#  %tf frequency   %ts stereo   %tr signal (bar)   %Ti/%Tc/%Tn favourite
+#  number/count/name   %pb the frequency's place in the band
+#-------------------------------------------------------------------
+%wd
+%Fl(3,27-Cantarell-Regular.fnt)
+%Fl(4,27-Cantarell-Bold.fnt)
+%Fl(5,30-Cantarell-Regular.fnt)
+%Fl(6,30-Cantarell-Bold.fnt)
+%Fl(7,99-Cantarell-Light.fnt,16)
+#-- Icons --#
+%xl(SleepIcon,SleepStatus.bmp,3,1)
+#-- The tile's shadow frame and corners: Now Playing's album art ones --#
+%xl(BackdropL,WpsBackdropL.bmp,0,15)
+%xl(BackdropR,WpsBackdropR.bmp,255,15)
+%xl(BackdropT,WpsBackdropT.bmp,15,15)
+%xl(BackdropB,WpsBackdropB.bmp,15,270)
+%xl(FmTL,WpsTL.bmp,15,30)
+%xl(FmTR,WpsTR.bmp,243,30)
+%xl(FmBL,WpsBL.bmp,15,258)
+%xl(FmBR,WpsBR.bmp,243,258)
+#-- Bottom bar --#
+%xl(PlayerStatusButton,PlayerStatusButton.bmp,16,310)
+%xl(PlayerSlider,PlayerSlider.bmp)
+%xl(SliderBackdrop,SliderBackdrop.bmp)
+#-- Volume Slider Overlay --#
+%xl(VolumeBackdrop,VolumeBackdrop.bmp)
+%xl(VolumeIcons,VolumePromptIcons.bmp,4)
+%xl(VolumeSliderBackdrop,VolumeSliderBackdrop.bmp)
+%xl(VolumeSliderEnd,VolumeSliderEnd.bmp)
+#
+#------------ Background Layer ------------#
+%V(0,0,-,-,-)%VB
+%xd(BackdropL)%xd(BackdropT)%xd(BackdropR)%xd(BackdropB)
+%dr(15,30,240,240,3584e4)%xd(FmTL)%xd(FmTR)%xd(FmBL)%xd(FmBR)
+%dr(0,298,-,2,4a494a)%xd(PlayerStatusButton)
+#
+#------------ Foreground Layer ------------#
+%V(0,0,-,-,-)
+%?mv(1.2)<%Vd(volume)|>
+#
+#-- Status: battery percentage (white, green charging, red at 15% or less) --#
+%V(393,4,82,30,4)%ar%?bp<%Vf(8ff0a4)|%?if(%bl, <=, 15)<%Vf(f66151)|%Vf(ffffff)>>%bl%%
+%V(364,6,24,24,-)%xd(SleepIcon,%bs)
+#
+#-- The tile: frequency --#
+%V(15,87,240,108,7)
+%ac%tf
+%V(15,192,240,36,3)%Vf(d7e4f7)
+%acMHz
+#
+#-- Station --#
+# a favourite's name, else "Favourite", else "FM Radio"
+%V(267,49,-6,42,6)
+%al%s%?Tn<%Tn|%?Ti<Favourite|FM Radio>>
+# which favourite, or how many there are
+%V(267,93,-6,34,5)
+%al%?Ti<%Ti of %Tc|%?if(%Tc, =, 1)<1 favourite|%?if(%Tc, >, 1)<%Tc favourites|No favourites yet>>>
+%V(267,132,-6,34,3)%Vf(e2e0e2)
+%al%?ts<Stereo|Mono>
+%V(267,168,-6,34,3)%Vf(bdbabd)
+%alSignal
+%V(267,207,180,15,-)%Vf(3584e4)
+%tr(0,0,180,15)
+#
+#-- Bottom bar: the chip and the dial --#
+# the chip's arrow is part of its bitmap: the label sits left of it
+%V(22,312,42,36,4)
+%acFM
+%V(114,319,345,21,-)
+%pb(0,0,345,21,Slider.bmp,slider,PlayerSlider,backdrop,SliderBackdrop)
+#
+#--- Volume Overlay ---#
+%Vl(volume,105,277,270,68,-)%xd(VolumeBackdrop)
+%Vl(volume,126,295,36,32,-)
+%?if(%pv, =, -90)<%xd(VolumeIcons,1)>
+%?and(%if(%pv, <=, -60),%if(%pv, >, -90))<%xd(VolumeIcons,2)>
+%?and(%if(%pv, <=, -30),%if(%pv, >, -60))<%xd(VolumeIcons,3)>
+%?if(%pv, >, -30)<%xd(VolumeIcons,4)>
+%Vl(volume,174,307,175,8,-)
+%?if(%pv, =, -90)<%xd(VolumeSliderBackdrop)|%pv(0,0,175,7,VolumeSlider.bmp,slider,VolumeSliderEnd,backdrop,VolumeSliderBackdrop)>

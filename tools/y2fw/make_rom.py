@@ -75,6 +75,22 @@ def debugfs(image, *cmds, write=False, fake_time=None):
     return r.stdout
 
 
+FM_CUST = "/etc/fmr/mt6627_fm_cust.cfg"
+FM_DEEMPHASIS_50 = "FM_RX_DEEMPHASIS_MT6627 = 0"
+FM_DEEMPHASIS_75 = "FM_RX_DEEMPHASIS_MT6627 = 1"
+FM_PERMISSIONS = b"""<?xml version="1.0" encoding="utf-8"?>
+<!-- rockbox-player: Rockbox's FM radio opens /dev/fm (0660 system:media).
+     SET_TIME is only granted to system apps (Rockbox is one, in /system/app);
+     holding it also gives the media group, as ACCESS_MTK_MMHW does for
+     MediaTek's FM app (platform.xml). -->
+<permissions>
+    <permission name="android.permission.SET_TIME" >
+        <group gid="media" />
+    </permission>
+</permissions>
+"""
+
+
 def dump(image, path, dest):
     debugfs(image, f"dump {path} {dest}")
     return open(dest, "rb").read()
@@ -244,6 +260,15 @@ def main():
             print("config.cfg: every theme/font/icon file it names is in the package")
 
         files = {"/lib/librockbox.so": our_core, "/lib/libmisc.so": new_misc}
+        # FM radio (Rockbox's own, radio-android.c): /dev/fm is 0660
+        # system:media, so the system apps that hold SET_TIME (Rockbox is one)
+        # also get the media group; and the receiver de-emphasis for the US
+        # (75 us; MediaTek ships the Chinese 50 us)
+        files["/etc/permissions/rockbox-fm.xml"] = FM_PERMISSIONS
+        cust = dump(raw, FM_CUST, os.path.join(work, "fm_cust")).decode()
+        if FM_DEEMPHASIS_50 not in cust:
+            raise SystemExit(f"{FM_CUST}: no '{FM_DEEMPHASIS_50}' to change")
+        files[FM_CUST] = cust.replace(FM_DEEMPHASIS_50, FM_DEEMPHASIS_75).encode()
         stat = debugfs(raw, "stat /lib/libmisc.so")
         mtime = [l for l in stat.splitlines() if l.strip().startswith("mtime:")][0].split()[1].split(":")[0]
         se = os.path.join(work, "selinux")
@@ -252,18 +277,21 @@ def main():
         for path, data in files.items():
             local = os.path.join(work, os.path.basename(path))
             open(local, "wb").write(data)
-            cmds += [f"rm {path}", f"write {local} {path}",
+            exists = "File not found" not in subprocess.run(
+                [f"{E2}/debugfs", "-R", f"stat {path}", raw], capture_output=True, text=True).stderr
+            cmds += ([f"rm {path}"] if exists else []) + [f"write {local} {path}",
                      f"sif {path} mode 0100644", f"sif {path} uid 0", f"sif {path} gid 0",
                      *(f"sif {path} {t} {mtime}" for t in ("atime", "ctime", "mtime", "crtime")),
                      f"ea_set -f {se} {path} security.selinux"]
-        # editing /lib stamps it with the current time; put the official times back
-        # so the image matches the release apart from the two files (and the
-        # same source always gives the same package)
-        lib_stat = debugfs(raw, "stat /lib")
-        for t in ("atime", "ctime", "mtime", "crtime"):
-            line = [l for l in lib_stat.splitlines() if l.strip().startswith(t + ":")]
-            if line:
-                cmds.append(f"sif /lib {t} {line[0].split()[1].split(':')[0]}")
+        # editing a folder stamps it with the current time; put the official
+        # times back so the image matches the release apart from our files
+        # (and the same source always gives the same package)
+        for folder in sorted({p.rsplit("/", 1)[0] for p in files}):
+            dir_stat = debugfs(raw, f"stat {folder}")
+            for t in ("atime", "ctime", "mtime", "crtime"):
+                line = [l for l in dir_stat.splitlines() if l.strip().startswith(t + ":")]
+                if line:
+                    cmds.append(f"sif {folder} {t} {line[0].split()[1].split(':')[0]}")
         wtime = sb_wtime(raw)
         debugfs(raw, *cmds, write=True, fake_time=wtime)
         if sb_wtime(raw) != wtime:
@@ -283,7 +311,7 @@ def main():
             ea = debugfs(check, f"ea_get {path} security.selinux")
             if "system_file" not in ea:
                 raise SystemExit(f"SELinux label missing on {path}")
-        print("read-back of both files from the new image OK")
+        print(f"read-back of all {len(files)} files from the new image OK")
 
         rom = os.path.join(a.out, "rom_y2.zip")
         with zipfile.ZipFile(a.official) as src, zipfile.ZipFile(rom, "w") as dst:

@@ -15,7 +15,7 @@ THEME=$RBP_ROOT/themes/y2/.rockbox
 
 # fonts are built locally (not in git)
 missing=0
-for f in $(grep -ho '[0-9]*-[A-Za-z-]*\.fnt' $THEME/wps/*.wps $THEME/wps/*.sbs $RBP_ROOT/config/y2.cfg | sort -u); do
+for f in $(grep -ho '[0-9]*-[A-Za-z-]*\.fnt' $THEME/wps/*.wps $THEME/wps/*.sbs $THEME/wps/*.fms $RBP_ROOT/config/y2.cfg | sort -u); do
   [ -s $THEME/fonts/$f ] || missing=1
 done
 if [ $missing = 1 ]; then

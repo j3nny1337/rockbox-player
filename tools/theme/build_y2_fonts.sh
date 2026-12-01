@@ -13,7 +13,7 @@ fs $F/18-Cantarell-Regular-Padded.fnt $O/27-Cantarell-Regular-Padded.fnt 1.5 --p
 fs $F/18-Cantarell-Bold.fnt $O/27-Cantarell-Bold.fnt 1.5 --primary $D/Cantarell-Bold.ttf --fallback $D/NotoSansCJKjp-Bold.otf &
 fs $F/20-Cantarell-Regular.fnt $O/30-Cantarell-Regular.fnt 1.5 --primary $D/Cantarell-Regular.ttf --fallback $D/NotoSansCJKjp-Regular.otf &
 fs $F/20-Cantarell-Bold.fnt $O/30-Cantarell-Bold.fnt 1.5 --primary $D/Cantarell-Bold.ttf --fallback $D/NotoSansCJKjp-Bold.otf &
-fs $F/66-Cantarell-Light.fnt $O/99-Cantarell-Light.fnt 1.5 &
+fs $F/66-Cantarell-Light.fnt $O/99-Cantarell-Light.fnt 1.5 --draw-period &   # '.' for the FM frequency
 fs $F/150-Adwaitapod-Icons.fnt $O/225-Adwaitapod-Icons.fnt 1.5 &
 fs $F/1-Cantarell-Regular.fnt $O/2-Cantarell-Regular.fnt 1.5 &
 wait

@@ -465,6 +465,51 @@ def test_battery_percentage():
           "iPod Now Playing menu has View Album")
 
 
+def test_y2_fm_radio():
+    """Rockbox's own FM radio on the Y2: the driver uses MediaTek's ioctl
+    numbers, the package gives Rockbox /dev/fm and US de-emphasis, the
+    settings and theme name the FM screen, and its big font has a '.'."""
+    import re
+    import subprocess
+    sys.path.insert(0, os.path.join(REPO, "tools", "y2fw"))
+    import make_rom
+    tree = subprocess.run(["zsh", "-c", f"source {REPO}/tools/env.sh; print -r -- $Y2_TREE"],
+                          capture_output=True, text=True).stdout.strip()
+    if os.path.isdir(tree):
+        drv = open(os.path.join(tree, "firmware/target/hosted/android/radio-android.c"), encoding="utf-8").read()
+        # the request codes compiled into the firmware's libfmmt6627.so
+        for name, nr in (("POWERUP", 0), ("POWERDOWN", 1), ("TUNE", 2), ("MUTE", 6), ("GETRSSI", 7),
+                         ("GETMONOSTEREO", 13), ("ANA_SWITCH", 30), ("SETMONOSTEREO", 37)):
+            check(re.search(rf"#define FM_IOCTL_{name}\s+FM_IOC\({nr}\)", drv) is not None,
+                  f"FM ioctl {name} = _IOWR(0xf5, {nr})")
+        check("#define FM_IOC(nr)            (0xC004F500u | (nr))" in drv, "FM ioctl base 0xC004F500")
+        check('"MEDIATEK://MEDIAPLAYER_PLAYERTYPE_FM"' in drv, "FM audio through MediaTek's FM player")
+        cfg = open(os.path.join(tree, "firmware/export/config/android.h"), encoding="utf-8").read()
+        check("#define CONFIG_TUNER MT6627" in cfg, "Y2 config has the tuner")
+        km = open(os.path.join(tree, "apps/keymaps/keymap-android.c"), encoding="utf-8").read()
+        radio = km[km.index("button_context_radio[]"):km.index("}; /* button_context_radio */")]
+        check("ACTION_STD_NEXT,         BUTTON_DPAD_DOWN|BUTTON_REL" in radio, "radio: the wheel tunes")
+        check("ACTION_FM_NEXT_PRESET,   BUTTON_MEDIA_NEXT" in radio, "radio: Next goes to the next favourite")
+        check("ACTION_STD_NEXTREPEAT,   BUTTON_MEDIA_NEXT|BUTTON_REPEAT" in radio, "radio: held Next seeks")
+    xml = make_rom.FM_PERMISSIONS.decode()
+    check('name="android.permission.SET_TIME"' in xml and 'gid="media"' in xml,
+          "package: SET_TIME holders (system apps: Rockbox) get the media group for /dev/fm")
+    eq((make_rom.FM_DEEMPHASIS_50, make_rom.FM_DEEMPHASIS_75),
+       ("FM_RX_DEEMPHASIS_MT6627 = 0", "FM_RX_DEEMPHASIS_MT6627 = 1"), "package: 75 us de-emphasis (US)")
+    y2cfg = open(os.path.join(REPO, "config", "y2.cfg"), encoding="utf-8").read()
+    check("fms: /.rockbox/wps/adwaitapod_dark_simplified.fms" in y2cfg, "Y2 settings use the FM screen")
+    check("fm_region: us" in y2cfg, "Y2 FM region: US (87.9-107.9, 200 kHz)")
+    fms = os.path.join(REPO, "themes", "y2", ".rockbox", "wps", "adwaitapod_dark_simplified.fms")
+    check(os.path.exists(fms) and "%tf" in open(fms, encoding="utf-8").read(), "Y2 theme has the FM screen")
+    fnt = os.path.join(REPO, "themes", "y2", ".rockbox", "fonts", "99-Cantarell-Light.fnt")
+    if os.path.exists(fnt):
+        sys.path.insert(0, os.path.join(REPO, "tools", "theme"))
+        import fntscale
+        f = fntscale.Fnt(fnt)
+        check(f.has(ord(".")) and f.glyph(ord(".")).getbbox() is not None,
+              "FM frequency font draws a '.'")
+
+
 def test_y2_memory():
     """The Y2 build has 32 MB (8 MB stalled playback between big tracks), and
     its plugin API version marks plugins built for the 8 MB core as stale."""
@@ -500,7 +545,7 @@ if __name__ == "__main__":
     for t in (test_themescale, test_fntscale_roundtrip, test_library_helpers, test_sparse, test_patch_zip,
               test_patch_zip_add, test_card_names, test_card_sync, test_device_config, test_check_runtime,
               test_y2_settings_merge, test_y2_update_resources,
-              test_y2_theme_no_scroll_hint, test_battery_percentage, test_y2_memory):
+              test_y2_theme_no_scroll_hint, test_battery_percentage, test_y2_fm_radio, test_y2_memory):
         t()
     print(f"{'PASS' if not failures else 'FAIL'} tools unit tests: {checks} checks, {failures} failed")
     sys.exit(1 if failures else 0)

@@ -168,6 +168,22 @@ def render(font, ch, height, ascent, width=None):
     return img
 
 
+def draw_period(digit_one, width, height, ascent):
+    """A '.' for a font that has none drawn (Adwaitapod's 66pt clock font
+    only draws its digits): a round dot on the baseline, as wide as 1.3x the
+    stem of the '1', so it has the font's weight."""
+    px = digit_one.load()
+    mid = digit_one.height // 2
+    stem = sum(1 for x in range(digit_one.width) if px[x, mid] > 127) or 2
+    d = max(2.0, stem * 1.3)
+    big = 4                                  # draw large, shrink: antialiased
+    img = Image.new("L", (width * big, height * big), 0)
+    cx = width * big / 2
+    ImageDraw.Draw(img).ellipse((cx - d * big / 2, (ascent - d) * big,
+                                 cx + d * big / 2, ascent * big), fill=255)
+    return img.resize((width, height), Image.LANCZOS)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("src")
@@ -175,6 +191,8 @@ def main():
     ap.add_argument("scale", type=float)
     ap.add_argument("--primary")
     ap.add_argument("--fallback")
+    ap.add_argument("--draw-period", action="store_true",
+                    help="draw a '.' if the source's is blank (FM frequencies)")
     a = ap.parse_args()
 
     src = Fnt(a.src)
@@ -216,6 +234,12 @@ def main():
             glyphs.append(g.resize((max(1, w), height), Image.LANCZOS)
                           if src.width(code) else Image.new("L", (0, height)))
             stats[2] += 1
+    i = ord(".") - src.first
+    if a.draw_period and 0 <= i < src.size and \
+            (glyphs[i] is None or glyphs[i].getbbox() is None):    # missing/blank
+        glyphs[i] = draw_period(glyphs[ord("1") - src.first],
+                                round(src.width(ord(".")) * k), height, ascent)
+        print("drew '.'", file=sys.stderr)
     write_fnt(a.out, height, ascent, src.first, src.default, glyphs)
     print(f"{a.out}: h={height} asc={ascent} primary={stats[0]} "
           f"fallback={stats[1]} upscaled={stats[2]}", file=sys.stderr)

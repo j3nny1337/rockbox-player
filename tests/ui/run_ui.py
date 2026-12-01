@@ -39,12 +39,14 @@ MASKS = {
         "home_clock": [(80, 0, 240, 24), (184, 26, 320, 116)],
         "wps_time": [(0, 196, 320, 240)],
         "pf_text": [(0, 176, 320, 240)],          # long names scroll
+        "fm_signal": [(174, 132, 304, 152)],       # the simulator's signal level wanders
     },
     "y2": {
         "battery": (387, 0, 480, 36),
         "home_clock": [(120, 0, 360, 36), (276, 40, 480, 176)],
         "wps_time": [(0, 294, 480, 360)],
         "pf_text": [(0, 264, 480, 360)],
+        "fm_signal": [(261, 198, 456, 228)],
     },
 }
 
@@ -74,6 +76,11 @@ def play_from_tracklist(sim, n_down=0):
     """On a cover: flip it, pick a track: it plays and Now Playing opens by
     itself (PictureFlow's WPS integration "via track list")."""
     sim.press("select", "w2500", *(["down"] * n_down), "select", wait=3000)
+
+
+def fm_presets_text(sim):
+    p = os.path.join(sim.root, ".rockbox", "fmpresets", "favourites.fmr")
+    return open(p, encoding="utf-8").read() if os.path.exists(p) else ""
 
 
 def pf_cfg_text(sim):
@@ -308,6 +315,39 @@ def scenarios():
             lambda s: s.press("back", wait=3000),
             ("shot", "view_album_back_to_wps", ["wps_time"]),
         ],
+        # Y2 FM radio (Rockbox's own): Home > FM Radio, the wheel tunes,
+        # Centre makes a favourite, held Next seeks (the simulator's tuner has
+        # one station, 99.5), Prev/Next go through the favourites, Play/Pause
+        # mutes the radio instead of starting the music, held Centre: menu
+        "fm_radio": [
+            lambda s: s.press(*(["down"] * 8), wait=1000),
+            ("shot", "home_fm_radio", ["home_clock"]),
+            lambda s: s.press("select", wait=3000),
+            ("shot", "fm_radio", ["fm_signal"]),             # 87.9, no favourites
+            lambda s: s.press("down", "down", "down", wait=1500),
+            ("shot", "fm_tuned", ["fm_signal"]),             # 88.5
+            lambda s: s.press("select", wait=2500),
+            ("shot", "fm_favourite", ["fm_signal"]),         # Favourite, 1 of 1
+            ("expect", "favourite saved in fmpresets/favourites.fmr",
+             lambda s: "88500000:" in fm_presets_text(s)),
+            lambda s: s.press("h1500:]", wait=12000),
+            ("shot", "fm_seek", ["fm_signal"]),              # stopped at 99.5, stereo
+            lambda s: s.press("select", wait=2500),
+            lambda s: s.press("[", wait=1500),
+            ("shot", "fm_prev_favourite", ["fm_signal"]),    # back to 88.5, 1 of 2
+            lambda s: s.press("play", wait=2000),
+            ("expect", "Play/Pause doesn't start the music behind the radio",
+             lambda s: "Codec: entering run state" not in s.log_text()),
+            lambda s: s.press("centrehold 1200", wait=2000),
+            ("shot", "fm_menu", []),
+            # favourites come back after a restart (killing the simulator
+            # skips Rockbox's shutdown save, so the station is the one at the
+            # last settings write: 99.5, when it became a favourite)
+            lambda s: s.press("back", "w2000"),
+            lambda s: (s.stop(), s.start(), s.press("w3000")),
+            lambda s: s.press(*(["down"] * 8), "select", wait=3000),
+            ("shot", "fm_after_restart", ["fm_signal"]),     # 99.5, 2 of 2
+        ],
         # sorting by year puts the newest first
         "year_sort": [
             lambda s: s.press("select", wait=1500),
@@ -409,6 +449,10 @@ def compare(actual, golden, masks):
     return frac, vis
 
 
+# scenarios for one device only
+DEVICE_ONLY = {"fm_radio": "y2"}       # the iPod has no tuner
+
+
 def run(device, names, update, keep, setup):
     global COVERS
     COVERS = COVERS_SETTLED if update else 1000
@@ -421,6 +465,8 @@ def run(device, names, update, keep, setup):
     results = []
     for name, steps in scenarios().items():
         if names and name not in names:
+            continue
+        if DEVICE_ONLY.get(name, device) != device:
             continue
         sim.reset_state()
         try:

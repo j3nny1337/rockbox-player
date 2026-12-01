@@ -70,7 +70,9 @@ How the firmware is built: docs/Y2_FIRMWARE.md.
 - [ ] Cover flow speed with the whole library (first cover cache build)
 - [ ] Clock and battery widgets (the simulators have no real clock/battery)
 - [ ] Y2: each volume press (screen on, any screen) is a step you can hear, same size as with the screen off
-- [ ] Y2: Home → FM Radio opens the FM app (headphones in: the cable is the aerial); wheel/prev/next/Centre work in it; Back returns to Rockbox
+- [ ] Y2: Home → FM Radio plays (headphones in: the cable is the aerial); the wheel tunes, the signal meter moves, Stereo shows on strong stations
+- [ ] Y2 FM: held Next seeks to the next station; Centre adds a favourite; Prev/Next go between favourites; Play/Pause mutes; volume works
+- [ ] Y2 FM: the local stations you couldn't get before (compare Force Mono on/off); favourites still there after a restart
 - [ ] Battery percentage matches Android's, turns green on the charger and red at 15%
 - [ ] Now Playing → View Album with the whole library: the right album, the song selected
 - [ ] Y2 Bluetooth playback while on the lyrics page

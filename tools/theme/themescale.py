@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Scale a Rockbox theme (wps/sbs/cfg + bitmaps) by a factor, e.g. 320x240 -> 480x360.
 
-usage: themescale.py SRC_ROOT OUT_ROOT THEME_NAME SCALE [--wps FILE] [--sbs FILE]
+usage: themescale.py SRC_ROOT OUT_ROOT THEME_NAME SCALE [--wps FILE] [--sbs FILE] [--fms FILE]
 
 SRC_ROOT / OUT_ROOT are directories containing .rockbox/.  Fonts are not made
 here (see fntscale.py); font references N-Name.fnt become round(N*SCALE)-Name.fnt.
@@ -65,10 +65,11 @@ BOX_TAGS = {
     "pb": (0, 1, 2, 3),
     "pv": (0, 1, 2, 3),
     "pR": (0, 1, 2, 3),
+    "tr": (0, 1, 2, 3),     # FM signal strength bar
     "xl": (2, 3, None, None),
     "x": (2, 3, None, None),
 }
-TAG_RE = re.compile(r"%(Vl|Vi|V|Cl|dr|pb|pv|pR|xl|x|Lb|Fl|St)\(([^()]*)\)")
+TAG_RE = re.compile(r"%(Vl|Vi|V|Cl|dr|pb|pv|pR|tr|xl|x|Lb|Fl|St)\(([^()]*)\)")
 
 
 def font_name(name):
@@ -99,7 +100,7 @@ def scale_skin(text, strips):
                         strips.setdefault(q.strip(), 1)
         elif tag in BOX_TAGS:
             p = scale_box(p, *BOX_TAGS[tag])
-            if tag in ("pb", "pv", "pR"):
+            if tag in ("pb", "pv", "pR", "tr"):
                 for q in p[4:]:
                     if q.strip().lower().endswith(".bmp"):
                         strips.setdefault(q.strip(), 1)
@@ -193,6 +194,7 @@ def main():
     ap.add_argument("scale", type=float)
     ap.add_argument("--wps", help="use this .wps instead of the one in SRC")
     ap.add_argument("--sbs", help="use this .sbs instead of the one in SRC")
+    ap.add_argument("--fms", help="the FM radio screen (the original theme has none)")
     ap.add_argument("--sub", action="append", default=[], metavar="OLD::NEW",
                     help="replace text in the wps/sbs (after scaling)")
     a = ap.parse_args()
@@ -205,7 +207,7 @@ def main():
 
     strips = {}
     hits = {sub: 0 for sub in a.sub}
-    for ext in ("wps", "sbs"):
+    for ext in ("wps", "sbs") + (("fms",) if a.fms else ()):
         src = getattr(a, ext) or os.path.join(s, "wps", f"{t}.{ext}")
         text = scale_skin(open(src, encoding="utf-8").read(), strips)
         for sub in a.sub:
@@ -219,7 +221,11 @@ def main():
     if unused:      # the theme changed: a fix would silently not apply
         raise SystemExit(f"--sub matched nothing: {unused}")
     cfg = open(os.path.join(s, "themes", f"{t}.cfg"), encoding="utf-8").read()
-    open(os.path.join(o, "themes", f"{t}.cfg"), "w", encoding="utf-8").write(scale_cfg(cfg))
+    cfg = scale_cfg(cfg)
+    if a.fms and "\nfms:" not in "\n" + cfg:
+        cfg = cfg.replace(f"wps: /.rockbox/wps/{t}.wps\n",
+                          f"wps: /.rockbox/wps/{t}.wps\nfms: /.rockbox/wps/{t}.fms\n", 1)
+    open(os.path.join(o, "themes", f"{t}.cfg"), "w", encoding="utf-8").write(cfg)
 
     bdir = os.path.join(s, "wps", t)
     for f in sorted(os.listdir(bdir)):
