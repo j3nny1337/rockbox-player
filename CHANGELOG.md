@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.4.1 — 2026-12-01 — plugin API 275
+
+- Y2: plugin API 275. The FM input adds two functions in the middle of the
+  plugin interface; plugins from before it are smaller, so the size check
+  alone would have let them load misaligned under the new core (between a
+  reflash and `y2.py update`). Now they are refused as incompatible.
+
 ## v1.4 — 2026-12-01 — Y2 FM radio in Rockbox
 
 - Y2: Rockbox's own FM radio replaces MediaTek's app (Home > FM Radio). The
