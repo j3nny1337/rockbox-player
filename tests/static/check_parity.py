@@ -78,7 +78,14 @@ MARKERS = [
     ("apps/plugins/pictureflow/pictureflow.c", "bool restart_cache_pass = aa_cache.inspected < pf_idx.album_ct;"),
     ("apps/plugins/pictureflow/pictureflow.c", "cfg->auto_wps = 2;"),
     ("apps/plugins/pictureflow/pictureflow.c", "if((pf_cfg.update_albumart || pf_alt_view() || !verbose)"),
-    ("apps/root_menu.c", "#define PICTUREFLOW_ROCK ROCKBOX_DIR \"/rocks/demos/pictureflow.rock\""),
+    ("apps/root_menu.h", "#define PICTUREFLOW_ROCK ROCKBOX_DIR \"/rocks/demos/pictureflow.rock\""),
+    ("apps/onplay.c", '"pf:open:%s"'),
+    ("apps/onplay.c", "plugin_load(PICTUREFLOW_ROCK, param)"),
+    ("apps/lang/english.lang", "id: LANG_VIEW_ALBUM"),
+    ("apps/plugins/pictureflow/pictureflow.c", '"pf:open:", 8'),
+    ("apps/plugins/pictureflow/pictureflow.c", "pf_state = pf_cover_in;  /* flip it over to its tracks */"),
+    ("apps/plugins/pictureflow/pictureflow.c", "newest first; \"year order\" only applies to artist + year"),
+    ("uisimulator/common/powermgmt-sim.c", "(BATT_MAXMVOLT - BATT_MINMVOLT)) * 100;"),
     ("apps/tagcache.c", "&& !(audio_status() & AUDIO_STATUS_PLAY))"),
     # simulator test hooks
     ("firmware/target/hosted/sdl/button-sdl.c", "RB_SIM_CMDS"),
@@ -95,6 +102,8 @@ INTENTIONAL = [
     "PictureFlow art: Y2 prefers <album>.240x240.jpg (480x360 screen); iPod uses the "
     "160px <album>.jpg. iPod also falls back to an image file when embedded art can't "
     "be decoded (the Y2's PictureFlow doesn't read embedded art at all).",
+    "View Album: iPod = a context_wps hotkey action (config/ipod.cfg puts it in the "
+    "Now Playing menu); Y2 = fixed Now Playing menu item after Toggle Lyrics View.",
     "PictureFlow track list on the Y2: holding Centre opens the track menu (extra "
     "key mapping); the iPod's standard list mapping (hold Select) already does.",
     "Y2 only: 32 MB memory and plugin API 274 (V2.5 used 8 MB; iPod builds have 64), "

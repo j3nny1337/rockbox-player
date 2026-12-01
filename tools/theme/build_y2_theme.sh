@@ -7,6 +7,7 @@ source ${0:A:h}/../env.sh
 OUT=${1:-$RBP_ROOT/themes/y2}
 $PY -I ${0:A:h}/themescale.py $ADW_THEME $OUT adwaitapod_dark_simplified 1.5 \
   --wps $RBP_ROOT/themes/ipod/adwaitapod_dark_simplified.wps \
+  --sbs $RBP_ROOT/themes/ipod/adwaitapod_dark_simplified.sbs \
   --sub '%St(backlight on button hold)::%St(battery display)' \
   --sub 'setting,brightness)::setting,volume)' \
   --sub '%?mh<|%Vd(ScrollReminder)%?mp<::%?mh<|%?mp<'

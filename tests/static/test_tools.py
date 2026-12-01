@@ -434,6 +434,24 @@ def test_y2_theme_no_scroll_hint():
     check("%Vd(ScrollReminder)" not in sbs, "Y2 home screen: no Scroll to Start hint")
 
 
+def test_battery_percentage():
+    """Battery shown as a percentage (status bar, Now Playing, lockscreen) on
+    both themes; the icons it replaced are gone from those spots."""
+    import re
+    for dev in ("ipod", "y2"):
+        base = os.path.join(REPO, "themes", dev) if dev == "ipod" else \
+            os.path.join(REPO, "themes", "y2", ".rockbox", "wps")
+        for ext, views in (("sbs", ("StatusBar", "Lockscreen")), ("wps", ("Player", "Lockscreen"))):
+            text = open(os.path.join(base, f"adwaitapod_dark_simplified.{ext}"), encoding="utf-8").read()
+            for v in views:
+                lines = [l for l in text.splitlines() if l.startswith(f"%Vl({v},")]
+                check(any(l.endswith("%bl%%") for l in lines), f"{dev} {ext} {v}: battery percentage")
+                check(not any("%xd(BatteryIcon,%bl)" in l for l in lines), f"{dev} {ext} {v}: no battery icon")
+    cfg = open(os.path.join(REPO, "config", "ipod.cfg"), encoding="utf-8").read()
+    check(re.search(r"^context_wps: [^\n]*View Album,", cfg, re.M) is not None,
+          "iPod Now Playing menu has View Album")
+
+
 def test_y2_memory():
     """The Y2 build has 32 MB (8 MB stalled playback between big tracks), and
     its plugin API version marks plugins built for the 8 MB core as stale."""
@@ -462,7 +480,7 @@ if __name__ == "__main__":
     for t in (test_themescale, test_fntscale_roundtrip, test_library_helpers, test_sparse, test_patch_zip,
               test_patch_zip_add, test_card_names, test_card_sync, test_device_config, test_check_runtime,
               test_y2_settings_merge, test_y2_update_resources,
-              test_y2_theme_no_scroll_hint, test_y2_memory):
+              test_y2_theme_no_scroll_hint, test_battery_percentage, test_y2_memory):
         t()
     print(f"{'PASS' if not failures else 'FAIL'} tools unit tests: {checks} checks, {failures} failed")
     sys.exit(1 if failures else 0)

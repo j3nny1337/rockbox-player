@@ -27,7 +27,7 @@ with the Adwaitapod theme:
 
 ```
 config/        settings for each player (theme, album art, lyrics hotkey)
-themes/ipod    the edited Adwaitapod .wps (bitmaps/fonts come from the original download)
+themes/ipod    the edited Adwaitapod .wps/.sbs (bitmaps/fonts come from the original download)
 themes/y2      the 480x360 build (fonts are built locally: tools/theme/build_y2_fonts.sh)
 tools/         theme and font scaling, simulator control, library scripts,
                y2fw/ (Y2 device build and rom_y2.zip), y2/ (Y2 install: guide, card copy)

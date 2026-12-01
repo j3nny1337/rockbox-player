@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Scale a Rockbox theme (wps/sbs/cfg + bitmaps) by a factor, e.g. 320x240 -> 480x360.
 
-usage: themescale.py SRC_ROOT OUT_ROOT THEME_NAME SCALE [--wps FILE]
+usage: themescale.py SRC_ROOT OUT_ROOT THEME_NAME SCALE [--wps FILE] [--sbs FILE]
 
 SRC_ROOT / OUT_ROOT are directories containing .rockbox/.  Fonts are not made
 here (see fntscale.py); font references N-Name.fnt become round(N*SCALE)-Name.fnt.
@@ -192,6 +192,7 @@ def main():
     ap.add_argument("theme")
     ap.add_argument("scale", type=float)
     ap.add_argument("--wps", help="use this .wps instead of the one in SRC")
+    ap.add_argument("--sbs", help="use this .sbs instead of the one in SRC")
     ap.add_argument("--sub", action="append", default=[], metavar="OLD::NEW",
                     help="replace text in the wps/sbs (after scaling)")
     a = ap.parse_args()
@@ -205,7 +206,7 @@ def main():
     strips = {}
     hits = {sub: 0 for sub in a.sub}
     for ext in ("wps", "sbs"):
-        src = a.wps if (ext == "wps" and a.wps) else os.path.join(s, "wps", f"{t}.{ext}")
+        src = getattr(a, ext) or os.path.join(s, "wps", f"{t}.{ext}")
         text = scale_skin(open(src, encoding="utf-8").read(), strips)
         for sub in a.sub:
             old, new = sub.split("::", 1)

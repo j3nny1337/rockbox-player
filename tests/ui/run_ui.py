@@ -35,13 +35,13 @@ SHOT_TOL = 0.004
 # Regions (x0, y0, x1, y1) that legitimately change between runs.
 MASKS = {
     "ipod": {
-        "battery": (288, 0, 320, 24),
+        "battery": (258, 0, 320, 24),   # the percentage (x 262-317)
         "home_clock": [(80, 0, 240, 24), (184, 26, 320, 116)],
         "wps_time": [(0, 196, 320, 240)],
         "pf_text": [(0, 176, 320, 240)],          # long names scroll
     },
     "y2": {
-        "battery": (432, 0, 480, 36),
+        "battery": (387, 0, 480, 36),
         "home_clock": [(120, 0, 360, 36), (276, 40, 480, 176)],
         "wps_time": [(0, 294, 480, 360)],
         "pf_text": [(0, 264, 480, 360)],
@@ -290,6 +290,34 @@ def scenarios():
              lambda s: getattr(s, "transition_codecs", 0) >= 3),
             ("expect", "the next track isn't re-read over and over (buffer big enough)",
              lambda s: getattr(s, "transition_retries", 99) <= 2),
+        ],
+        # Now Playing > View Album: the playing song's album, track list open
+        # with the song selected; Back: its cover; Back: Now Playing again
+        "view_album": [
+            lambda s: to_album(s, 1),               # First Light
+            lambda s: play_from_tracklist(s, 1),    # 02 Second Song
+            lambda s: s.press("wps_context", wait=1500),
+            # Y2: right under Toggle Lyrics View; iPod: the context_wps items
+            # come after the 5 standard ones (Toggle Lyrics View, View Album)
+            lambda s: s.press(*(["down"] * (6 if s.device == "ipod" else 1)), wait=800),
+            ("shot", "view_album_menu", []),
+            lambda s: s.press("select", wait=6000),
+            ("shot", "view_album", []),
+            lambda s: s.press("back", wait=4000),
+            ("shot", "view_album_cover", ["pf_text"]),
+            lambda s: s.press("back", wait=3000),
+            ("shot", "view_album_back_to_wps", ["wps_time"]),
+        ],
+        # sorting by year puts the newest first
+        "year_sort": [
+            lambda s: s.press("select", wait=1500),
+            lambda s: s.press("pf_menu", wait=1500),
+            lambda s: s.press("select", wait=1500),          # Sort albums by
+            lambda s: s.press("down", "down", "select", wait=COVERS),   # Year
+            lambda s: s.press(*(["up"] * 4), wait=COVERS),    # to the start
+            ("shot", "albums_by_year_first", ["pf_text"]),   # D (2020)
+            lambda s: s.press(*(["down"] * 4), wait=COVERS),  # to the end
+            ("shot", "albums_by_year_last", ["pf_text"]),    # B (1999)
         ],
         # the sort applies at once, even while covers are still being cached
         "sort_order": [

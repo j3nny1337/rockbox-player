@@ -5,13 +5,15 @@
 1. Build Rockbox for `ipodvideo` from `$IPOD_TREE` (needs the ARM toolchain;
    `tools/rockboxdev.sh`), install it with the Rockbox Utility as usual.
 2. Copy the original Adwaitapod theme's `.rockbox` folder to the iPod, then
-   `themes/ipod/adwaitapod_dark_simplified.wps` over the one in `.rockbox/wps/`.
+   `themes/ipod/adwaitapod_dark_simplified.wps` and `.sbs` over the ones in
+   `.rockbox/wps/`.
 3. Copy `$RB_DATA/pictureflow/` to `/.rockbox/pictureflow/` (artist photos, genre tiles).
 4. Apply the settings in `config/ipod.cfg` (or copy it to `/.rockbox/config.cfg`).
    The important ones:
    - `album art: prefer image file` — uses the small 160 px `<album>.jpg`
    - `context_wps: Toggle Lyrics View, Toggle Lyrics View, ...` — the first
      entry is the Select+Play hotkey, the second puts it in the Now Playing menu
+     and `View Album` (the playing song's album in the cover flow) comes next
 5. Settings → General Settings → Database → Initialize Now, then restart.
 
 ## Innioasis Y2
@@ -67,4 +69,6 @@ How the firmware is built: docs/Y2_FIRMWARE.md.
       (`tests/library/check_library.py` lists them; the card copy writes NFC names)
 - [ ] Cover flow speed with the whole library (first cover cache build)
 - [ ] Clock and battery widgets (the simulators have no real clock/battery)
+- [ ] Battery percentage matches Android's, turns green on the charger and red at 15%
+- [ ] Now Playing → View Album with the whole library: the right album, the song selected
 - [ ] Y2 Bluetooth playback while on the lyrics page

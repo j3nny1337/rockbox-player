@@ -1,5 +1,22 @@
 # Changelog
 
+## v1.3 — 2026-11-30 — battery percentage, View Album, newest-first year sort
+
+- Both themes show the battery as a percentage (status bar, Now Playing,
+  lockscreen): white, green while charging, red at 15% or less. The icons
+  next to it moved left; the menu title is a little narrower. The iPod's .sbs
+  is now kept in themes/ipod too (copy it with the .wps).
+- Now Playing menu: View Album opens the playing song's album in the cover
+  flow with its track list open and the song selected. Back shows its cover,
+  Back again returns to Now Playing. Y2: right under Toggle Lyrics View;
+  iPod: a context_wps action (config/ipod.cfg, replaces Pitch).
+- Cover flow: sorting by Year puts the newest albums first (same-year albums
+  by artist, then name). "Year order" now only applies to Artist + Year.
+- iPod: context_wps entries must match a whole name ("View Album" used to
+  also match "View Album Art").
+- Simulator (Y2 tree): battery level was always 0-1% (integer division).
+- Tests: view_album, year_sort scenarios; battery percentage checks.
+
 ## v1.2 — 2026-11-30 — Y2 playback stall, cover flow, Now Playing, faster tests
 
 - Fix (Y2): playback could stall at the next track (title shown, no album art,

@@ -80,8 +80,9 @@ class Sim:
         # the theme: the original download, then our files on top
         clone(os.path.join(env("ADW_THEME"), ".rockbox"), rb)
         if self.device == "ipod":
-            shutil.copy(os.path.join(REPO, "themes", "ipod", "adwaitapod_dark_simplified.wps"),
-                        os.path.join(rb, "wps"))
+            for ext in ("wps", "sbs"):
+                shutil.copy(os.path.join(REPO, "themes", "ipod", "adwaitapod_dark_simplified." + ext),
+                            os.path.join(rb, "wps"))
         else:
             clone(os.path.join(REPO, "themes", "y2", ".rockbox"), rb)
             # `make install` stops at the plugins that don't build for the Y2

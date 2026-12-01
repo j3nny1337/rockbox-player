@@ -85,14 +85,14 @@
 %?if(%St(battery display), =, graphic)<%?mh<|%Vd(Player)%?and(%yv,%ya)<%?yx<%Vd(TrPrev)%Vd(TrNext)%?yt(0,TrO57)<%?yl(0,1)<%?yt(0,TrT103,1)<%Vd(TrO57)%Vd(TrT103)|%Vd(TrO69)%Vd(TrT115)>|%Vd(TrO82)>|%?yl(0,1)<%?yt(0,TrT103,1)<%Vd(TrO68)%Vd(TrT93)|%Vd(TrO79)%Vd(TrT104)>|%Vd(TrO93)>>|%?yt(-1,LyrPrev2)<%Vd(LyrPrev2)|%Vd(LyrPrev1)>%?yt(0,LyrCur2)<%Vd(LyrCur2)|%Vd(LyrCur1)>%?yt(1,LyrNext2)<%Vd(LyrNext2)|%Vd(LyrNext1)>>|%Vd(Info)%?it<%?yf(%it,T20)<%Vd(T20)%Vd(Meta1)%?yf(%ia,M1A20)<%Vd(M1A20)|%Vd(M1A18)>%Vd(M1B18)|%?yf(%it,T18)<%Vd(T18)%Vd(Meta1)%?yf(%ia,M1A20)<%Vd(M1A20)|%Vd(M1A18)>%Vd(M1B18)|%Vd(T2)%Vd(Meta2)%?yf(%ia,M2A20)<%Vd(M2A20)|%Vd(M2A18)>%Vd(M2B18)>>|%Vd(T20)%Vd(Meta1)%?yf(%ia,M1A20)<%Vd(M1A20)|%Vd(M1A18)>%Vd(M1B18)>>>|%Vd(Player)%?and(%yv,%ya)<%?yx<%Vd(TrPrev)%Vd(TrNext)%?yt(0,TrO57)<%?yl(0,1)<%?yt(0,TrT103,1)<%Vd(TrO57)%Vd(TrT103)|%Vd(TrO69)%Vd(TrT115)>|%Vd(TrO82)>|%?yl(0,1)<%?yt(0,TrT103,1)<%Vd(TrO68)%Vd(TrT93)|%Vd(TrO79)%Vd(TrT104)>|%Vd(TrO93)>>|%?yt(-1,LyrPrev2)<%Vd(LyrPrev2)|%Vd(LyrPrev1)>%?yt(0,LyrCur2)<%Vd(LyrCur2)|%Vd(LyrCur1)>%?yt(1,LyrNext2)<%Vd(LyrNext2)|%Vd(LyrNext1)>>|%Vd(Info)%?it<%?yf(%it,T20)<%Vd(T20)%Vd(Meta1)%?yf(%ia,M1A20)<%Vd(M1A20)|%Vd(M1A18)>%Vd(M1B18)|%?yf(%it,T18)<%Vd(T18)%Vd(Meta1)%?yf(%ia,M1A20)<%Vd(M1A20)|%Vd(M1A18)>%Vd(M1B18)|%Vd(T2)%Vd(Meta2)%?yf(%ia,M2A20)<%Vd(M2A20)|%Vd(M2A18)>%Vd(M2B18)>>|%Vd(T20)%Vd(Meta1)%?yf(%ia,M1A20)<%Vd(M1A20)|%Vd(M1A18)>%Vd(M1B18)>>>
 #
 #-- Icon Stuff --#
-%Vl(Player,454,6,21,24,-)%?bp<%xd(ChargingIcon,%bl)|%xd(BatteryIcon,%bl)>
-%Vl(Player,424,6,24,24,-)%?mh<%xd(HoldIcon,%mh)|%xd(SleepIcon,%bs)>
+%Vl(Player,393,4,82,30,4)%ar%?bp<%Vf(8ff0a4)|%?if(%bl, <=, 15)<%Vf(f66151)|%Vf(ffffff)>>%bl%%
+%Vl(Player,364,6,24,24,-)%?mh<%xd(HoldIcon,%mh)|%xd(SleepIcon,%bs)>
 #
-%Vl(Player,424,6,24,24,-)
-%?mh<%xd(HoldIcon,%mh)|%?bs<%xd(SleepIcon)|%?lh<%t(0.1)%xd(La);%t(0.1)%xd(Lb);%t(0.1)%xd(Lc);%t(0.1)%xd(Ld);%t(0.1)%xd(Le);%t(0.1)%xd(Lf);%t(0.1)%xd(Lg);%t(0.1)%xd(Lh);%t(0.1)%xd(Li);%t(0.1)%xd(Lj);%t(0.1)%xd(Lk);%t(0.1)%xd(Ll)>>>
-%Vl(Player,394,6,24,24,-)
-%?mh<%?bs<%xd(SleepIcon)|%?lh<%t(0.1)%xd(La);%t(0.1)%xd(Lb);%t(0.1)%xd(Lc);%t(0.1)%xd(Ld);%t(0.1)%xd(Le);%t(0.1)%xd(Lf);%t(0.1)%xd(Lg);%t(0.1)%xd(Lh);%t(0.1)%xd(Li);%t(0.1)%xd(Lj);%t(0.1)%xd(Lk);%t(0.1)%xd(Ll)>|%?bs<%t(0.1)%xd(La);%t(0.1)%xd(Lb);%t(0.1)%xd(Lc);%t(0.1)%xd(Ld);%t(0.1)%xd(Le);%t(0.1)%xd(Lf);%t(0.1)%xd(Lg);%t(0.1)%xd(Lh);%t(0.1)%xd(Li);%t(0.1)%xd(Lj);%t(0.1)%xd(Lk);%t(0.1)%xd(Ll)>>>
 %Vl(Player,364,6,24,24,-)
+%?mh<%xd(HoldIcon,%mh)|%?bs<%xd(SleepIcon)|%?lh<%t(0.1)%xd(La);%t(0.1)%xd(Lb);%t(0.1)%xd(Lc);%t(0.1)%xd(Ld);%t(0.1)%xd(Le);%t(0.1)%xd(Lf);%t(0.1)%xd(Lg);%t(0.1)%xd(Lh);%t(0.1)%xd(Li);%t(0.1)%xd(Lj);%t(0.1)%xd(Lk);%t(0.1)%xd(Ll)>>>
+%Vl(Player,334,6,24,24,-)
+%?mh<%?bs<%xd(SleepIcon)|%?lh<%t(0.1)%xd(La);%t(0.1)%xd(Lb);%t(0.1)%xd(Lc);%t(0.1)%xd(Ld);%t(0.1)%xd(Le);%t(0.1)%xd(Lf);%t(0.1)%xd(Lg);%t(0.1)%xd(Lh);%t(0.1)%xd(Li);%t(0.1)%xd(Lj);%t(0.1)%xd(Lk);%t(0.1)%xd(Ll)>|%?bs<%t(0.1)%xd(La);%t(0.1)%xd(Lb);%t(0.1)%xd(Lc);%t(0.1)%xd(Ld);%t(0.1)%xd(Le);%t(0.1)%xd(Lf);%t(0.1)%xd(Lg);%t(0.1)%xd(Lh);%t(0.1)%xd(Li);%t(0.1)%xd(Lj);%t(0.1)%xd(Lk);%t(0.1)%xd(Ll)>>>
+%Vl(Player,304,6,24,24,-)
 %?mh<%?bs<%?lh<%t(0.1)%xd(La);%t(0.1)%xd(Lb);%t(0.1)%xd(Lc);%t(0.1)%xd(Ld);%t(0.1)%xd(Le);%t(0.1)%xd(Lf);%t(0.1)%xd(Lg);%t(0.1)%xd(Lh);%t(0.1)%xd(Li);%t(0.1)%xd(Lj);%t(0.1)%xd(Lk);%t(0.1)%xd(Ll)>>>
 #
 #-- Album Art --#
@@ -238,8 +238,8 @@
 %Vl(Lockscreen,0,0,-,-,-)
 %Vl(LockRefresh,6,45,262,310,-)
 %Vl(Lockscreen,6,6,24,24,-)%xd(SleepIcon,%bs)
-%Vl(Lockscreen,454,6,21,24,-)%?bp<%xd(ChargingIcon,%bl)|%xd(BatteryIcon,%bl)>
-%Vl(Lockscreen,424,6,24,24,-)
+%Vl(Lockscreen,393,4,82,30,4)%ar%?bp<%Vf(8ff0a4)|%?if(%bl, <=, 15)<%Vf(f66151)|%Vf(ffffff)>>%bl%%
+%Vl(Lockscreen,364,6,24,24,-)
 %?lh<%t(0.1)%xd(La);%t(0.1)%xd(Lb);%t(0.1)%xd(Lc);%t(0.1)%xd(Ld);%t(0.1)%xd(Le);%t(0.1)%xd(Lf);%t(0.1)%xd(Lg);%t(0.1)%xd(Lh);%t(0.1)%xd(Li);%t(0.1)%xd(Lj);%t(0.1)%xd(Lk);%t(0.1)%xd(Ll)>
 #
 %Vl(Lockscreen,0,48,-,82,7)%ac%?cf<%cH:%cM|%cl:%cM %cP>
