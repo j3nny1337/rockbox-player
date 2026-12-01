@@ -69,6 +69,7 @@ How the firmware is built: docs/Y2_FIRMWARE.md.
       (`tests/library/check_library.py` lists them; the card copy writes NFC names)
 - [ ] Cover flow speed with the whole library (first cover cache build)
 - [ ] Clock and battery widgets (the simulators have no real clock/battery)
+- [ ] Y2: each volume press (screen on, any screen) is a step you can hear, same size as with the screen off
 - [ ] Battery percentage matches Android's, turns green on the charger and red at 15%
 - [ ] Now Playing → View Album with the whole library: the right album, the song selected
 - [ ] Y2 Bluetooth playback while on the lyrics page

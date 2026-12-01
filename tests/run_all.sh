@@ -18,7 +18,7 @@ typeset -a order
 run() { local name=$1; shift; echo "\n######## $name"; if "$@"; then result[$name]=PASS; else result[$name]=FAIL; fi; order+=$name; }
 
 [ $build = 1 ] && run "build simulators" tools/build_sims.sh
-run "lyrics unit tests (C, both trees)" tests/unit/run.sh
+run "C unit tests (lyrics both trees, Y2 volume steps)" tests/unit/run.sh
 run "tools unit tests" $PY -I tests/static/test_tools.py
 run "iPod/Y2 parity" $PY -I tests/static/check_parity.py
 

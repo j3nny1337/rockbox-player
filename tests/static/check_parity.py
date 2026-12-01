@@ -106,6 +106,8 @@ INTENTIONAL = [
     "Now Playing menu); Y2 = fixed Now Playing menu item after Toggle Lyrics View.",
     "PictureFlow track list on the Y2: holding Centre opens the track menu (extra "
     "key mapping); the iPod's standard list mapping (hold Select) already does.",
+    "Y2 only: volume buttons move a whole Android stream step per press "
+    "(volume-steps.h; Rockbox's 1 dB step was inaudible there).",
     "Y2 only: 32 MB memory and plugin API 274 (V2.5 used 8 MB; iPod builds have 64), "
     "settings_list hotkey table entry, configure/lcd-common simulator fixes "
     "for macOS, first-album-name fix in its (older) PictureFlow.",

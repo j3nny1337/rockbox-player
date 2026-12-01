@@ -462,6 +462,9 @@ def test_y2_memory():
     if not os.path.isdir(tree):
         print("  (skipped Y2 memory: no Y2 tree)")
         return
+    misc = open(os.path.join(tree, "apps", "misc.c"), encoding="utf-8").read()
+    check("android_volume_steps(global_status.volume" in misc,
+          "Y2 volume buttons move whole Android stream steps")
     conf = open(os.path.join(tree, "tools", "configure"), encoding="utf-8", errors="replace").read()
     block = conf[conf.index("   201|android)"):]
     block = block[:block.index(";;")]

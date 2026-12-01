@@ -15,4 +15,11 @@ for tree in $IPOD_TREE $Y2_TREE; do
   if res=$($out 2>&1); then echo "PASS [$name] lyrics unit tests: ${res##*$'\n'}"
   else echo "$res"; echo "FAIL [$name] lyrics unit tests"; rc=1; fi
 done
+# Y2: the volume buttons' whole Android stream steps (volume-steps.h)
+out=$H/../.work/test_volume_steps
+if ! cc -std=gnu99 -Wall -Wextra -Werror -fsanitize=address,undefined -g \
+      -I$Y2_TREE/firmware/target/hosted/android $H/test_volume_steps.c -o $out 2>&1; then
+  echo "FAIL [y2] volume step tests: build failed"; rc=1
+elif res=$($out 2>&1); then echo "PASS [y2] volume step tests: ${res##*$'\n'}"
+else echo "$res"; echo "FAIL [y2] volume step tests"; rc=1; fi
 exit $rc

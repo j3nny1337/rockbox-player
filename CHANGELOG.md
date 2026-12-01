@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.3.1 — 2026-12-01 — Y2 volume buttons
+
+- Fix (Y2): the volume buttons seemed to work only with the screen off. Awake,
+  a press moved Rockbox's volume 1 dB of 99, which the Android side turns
+  into a linear fine gain inside one of Android's 15 stream steps: ~1%, too
+  small to hear, so only every ~7th press changed anything. Each press now
+  moves a whole stream step (as Android does with the screen off), on every
+  screen. Android's step count is read from the installed app (RockboxPCM's
+  maxstreamvolume); C unit test against the Java arithmetic.
+- Library: Armand Hammer – Snakes & Ladders added; leroy – status update
+  music got its small covers, genre and lyrics; artist photos for both.
+
 ## v1.3 — 2026-11-30 — battery percentage, View Album, newest-first year sort
 
 - Both themes show the battery as a percentage (status bar, Now Playing,
