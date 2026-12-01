@@ -268,6 +268,19 @@ def test_card_sync():
             card_sync.main([lib, dst, "--delete", "--yes"])
         got = sorted(f for _, _, fs in os.walk(dst) for f in fs)
         eq(got, ["01 Why.flac", "01 Why.lrc"], "--delete removes what left the library; .partial cleaned up")
+        # a card name listed decomposed (NFD, as macOS can for FAT) is the
+        # same file: not "extra", and --delete keeps it
+        import unicodedata
+        nfc = "2012/Album - Part 2/Estaci\u00f3n.flac"
+        open(os.path.join(alb, "Estaci\u00f3n.flac"), "w").write("e")
+        nfd = os.path.join(dst, unicodedata.normalize("NFD", nfc))
+        open(nfd, "w").write("e")
+        eq(nfc in card_sync.card_files(dst), True, "card names compared in NFC")
+        with quiet():
+            card_sync.main([lib, dst, "--delete", "--yes"])
+        eq(len([f for _, _, fs in os.walk(dst) for f in fs if "Estaci" in f]), 1,
+           "--delete keeps a card file whose name is listed in NFD")
+        os.remove(os.path.join(alb, "Estaci\u00f3n.flac"))
         # two library names that collide on FAT (case-insensitive) are refused
         open(os.path.join(alb, "01 WHY.flac"), "w").write("y")
         try:

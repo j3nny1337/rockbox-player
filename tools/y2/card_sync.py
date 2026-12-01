@@ -93,10 +93,14 @@ def needs_copy(lib, dst):
 
 
 def card_files(dst):
+    """The card's files, named in NFC like plan()'s: macOS can list a FAT
+    card's accented/Korean names decomposed (NFD), and those are the same
+    files, not extras (--delete would have removed them)."""
     out = set()
     for d, _, files in os.walk(dst):
         for f in files:
-            out.add(os.path.relpath(os.path.join(d, f), dst).replace(os.sep, "/"))
+            rel = os.path.relpath(os.path.join(d, f), dst).replace(os.sep, "/")
+            out.add(unicodedata.normalize("NFC", rel))
     return out
 
 
