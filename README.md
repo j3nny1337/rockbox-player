@@ -6,7 +6,7 @@ with the Adwaitapod theme:
 | | iPod Video (5th gen) | Innioasis Y2 |
 |---|---|---|
 | Screen | 320×240 | 480×360 |
-| Rockbox | upstream (`$IPOD_TREE`, branch `ipod-custom`: [rockbox-ipod](https://github.com/GITHUB_USER/rockbox-ipod)) | Rockbox Y2 V2.5 (`$Y2_TREE`, branch `lyrics-coverflow-v2.5`: [rockbox-y2](https://github.com/GITHUB_USER/rockbox-y2)) |
+| Rockbox | upstream (`$IPOD_TREE`, branch `ipod-custom`: [rockbox-ipod](https://github.com/j3nny1337/rockbox-ipod)) | Rockbox Y2 V2.5 (`$Y2_TREE`, branch `lyrics-coverflow-v2.5`: [rockbox-y2](https://github.com/j3nny1337/rockbox-y2)) |
 | Theme | `themes/ipod` (edited Adwaitapod) | `themes/y2` (built 1.5× from the iPod theme) |
 | Album art | `<album>.jpg`, 160 px | `<album>.240x240.jpg`, 240 px |
 | Lyrics toggle | Select+Play, or the Now Playing menu | Now Playing menu (hold Centre), first item |
