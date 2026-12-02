@@ -1,4 +1,4 @@
-# Rockbox player customisations — v1.1
+# Rockbox player customisations — v1.5
 
 Synced, translated lyrics and cover-flow browsing for Rockbox on two players,
 with the Adwaitapod theme:
@@ -6,7 +6,7 @@ with the Adwaitapod theme:
 | | iPod Video (5th gen) | Innioasis Y2 |
 |---|---|---|
 | Screen | 320×240 | 480×360 |
-| Rockbox | upstream (`$IPOD_TREE`, branch `ipod-custom`) | Rockbox Y2 V2.5 (`$Y2_TREE`, branch `lyrics-coverflow-v2.5`) |
+| Rockbox | upstream (`$IPOD_TREE`, branch `ipod-custom`: [rockbox-ipod](https://github.com/GITHUB_USER/rockbox-ipod)) | Rockbox Y2 V2.5 (`$Y2_TREE`, branch `lyrics-coverflow-v2.5`: [rockbox-y2](https://github.com/GITHUB_USER/rockbox-y2)) |
 | Theme | `themes/ipod` (edited Adwaitapod) | `themes/y2` (built 1.5× from the iPod theme) |
 | Album art | `<album>.jpg`, 160 px | `<album>.240x240.jpg`, 240 px |
 | Lyrics toggle | Select+Play, or the Now Playing menu | Now Playing menu (hold Centre), first item |
@@ -22,6 +22,16 @@ with the Adwaitapod theme:
   Choosing an artist or genre shows its albums; Back returns to it.
 - **Album track lists** in the cover flow use Rockbox's standard, themed list.
 - **Genre table cache** so Genre doesn't search the database each time.
+- **Now Playing**: battery as a percentage; View Album opens the playing
+  song's album in the cover flow; sorting albums by year puts the newest first.
+- **Y2 FM radio** in Rockbox itself (MediaTek MT6627 through `/dev/fm`): the
+  wheel seeks, favourites one press away, a themed screen with a signal meter.
+- **Y2 guitar tuner** (Home > Tuner): the microphone's pitch, the nearest
+  string of eight tunings (or any note), cents off and a meter.
+- **Y2 recorder** (Home > Recorder): built-in or headset microphone to WAV
+  files, with gain and a level meter.
+- **Y2 install automation** (`tools/y2/y2.py`): firmware package, card copy,
+  updates after a reflash, settings; see docs/INSTALL.md.
 
 ## Layout
 
@@ -49,5 +59,10 @@ tools/y2fw/build_rom.sh        # Y2 firmware package (docs/Y2_FIRMWARE.md)
 tools/y2/y2.py guide           # install on the Y2, step by step (docs/INSTALL.md)
 ```
 
-Licences: Rockbox is GPL-2.0-or-later; Adwaitapod is CC-BY-SA (Dook); Cantarell
-and Noto Sans CJK are OFL.
+The Rockbox changes themselves are in the two source repos above, on top of
+[Rockbox](https://github.com/Rockbox/rockbox) and the
+[Rockbox Y2 port](https://github.com/SPYCEMAGIC/rockbox-y1).
+
+Licences: this repo's code is GPL-2.0-or-later (LICENSE), like Rockbox;
+Adwaitapod is CC-BY-SA (Dook), and the theme files here are modified from it;
+Cantarell and Noto Sans CJK are OFL.

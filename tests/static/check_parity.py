@@ -110,9 +110,14 @@ INTENTIONAL = [
     "themes/ipod/*.fms is its source, scaled for the Y2): the iPod has no tuner.",
         "Y2 only: FM radio opens MediaTek's FM app from native code (V2.5's launcher "
     "picked the stock FM screen, which other apps can't start).",
+    "Y2 only: guitar tuner (apps/plugins/tuner.c, home menu after FM Radio) on "
+    "the Y2's microphone (app_mic.h; the org.rockbox.y2mic helper app holds the "
+    "permission): the iPod has no microphone.",
+    "Y2 only: a playback wake lock (pcm-android.c) and playback lines in the "
+    "Y2's log: Android can suspend Rockbox mid track change with the screen off.",
     "Y2 only: volume buttons move a whole Android stream step per press "
     "(volume-steps.h; Rockbox's 1 dB step was inaudible there).",
-    "Y2 only: 32 MB memory and plugin API 275 (V2.5 used 8 MB; iPod builds have 64; 275: FM input), "
+    "Y2 only: 32 MB memory and plugin API 276 (V2.5 used 8 MB; iPod builds have 64; 275: FM input; 276: microphone), "
     "settings_list hotkey table entry, configure/lcd-common simulator fixes "
     "for macOS, first-album-name fix in its (older) PictureFlow.",
     "Missing artist/genre picture: iPod shows Rockbox's '?' slide; the Y2 project "

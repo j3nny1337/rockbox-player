@@ -193,6 +193,11 @@ def main():
     ap.add_argument("--fallback")
     ap.add_argument("--draw-period", action="store_true",
                     help="draw a '.' if the source's is blank (FM frequencies)")
+    ap.add_argument("--add-from",
+                    help="font for --add: characters the source lacks, sized "
+                         "to the source's digits, the rest left as they are")
+    ap.add_argument("--add", default="",
+                    help="characters to draw with --add-from (the tuner's note names)")
     a = ap.parse_args()
 
     src = Fnt(a.src)
@@ -240,6 +245,16 @@ def main():
         glyphs[i] = draw_period(glyphs[ord("1") - src.first],
                                 round(src.width(ord(".")) * k), height, ascent)
         print("drew '.'", file=sys.stderr)
+    if a.add_from and a.add:
+        ref = next(c for c in "0H" if src.has(ord(c)))
+        size = pick_size(a.add_from, ref, ink_height(src.glyph(ord(ref))) * k)
+        extra = ImageFont.truetype(a.add_from, size)
+        for ch in a.add:
+            i = ord(ch) - src.first
+            assert 0 <= i < src.size, f"{ch!r} is outside the font's range"
+            if glyphs[i] is None or glyphs[i].getbbox() is None:
+                glyphs[i] = render(extra, ch, height, ascent)
+        print(f"added {a.add!r} from {a.add_from} at {size}px (ref {ref!r})", file=sys.stderr)
     write_fnt(a.out, height, ascent, src.first, src.default, glyphs)
     print(f"{a.out}: h={height} asc={ascent} primary={stats[0]} "
           f"fallback={stats[1]} upscaled={stats[2]}", file=sys.stderr)

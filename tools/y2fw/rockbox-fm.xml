@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- rockbox-player: Rockbox's FM radio opens /dev/fm (0660 system:media).
+     BLUETOOTH is a built-in permission (platform.xml gives it net_bt), so
+     a group added here sticks: the package manager doesn't save built-in
+     permissions in /data/system/packages.xml (it does save the framework's
+     others, which would drop the group again from the second boot). On the
+     Y2 it is held by Rockbox and built-in apps only (MediaTek's FM app, the
+     dialer, MusicFX, MediaTek security). -->
+<permissions>
+    <permission name="android.permission.BLUETOOTH" >
+        <group gid="media" />
+    </permission>
+</permissions>

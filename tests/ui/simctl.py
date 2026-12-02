@@ -144,14 +144,20 @@ class Sim:
 
     def reset_state(self):
         """Forget settings changes, resume position, PictureFlow position,
-        FM favourites."""
+        FM favourites, the tuner's and recorder's settings, recordings and the
+        simulated microphone."""
         rb = os.path.join(self.root, ".rockbox")
         self.write_config()
         for f in ("nvram.bin", ".playlist_control", "most-recent.bmark",
-                  "rocks/demos/pictureflow.cfg", "rocks.data/pictureflow.cfg"):
+                  "rocks/demos/pictureflow.cfg", "rocks.data/pictureflow.cfg",
+                  "rocks/apps/tuner.cfg", "rocks.data/tuner.cfg", "../sim_mic.raw",
+                  "rocks/apps/recorder.cfg", "rocks.data/recorder.cfg", "../sim_mic_headset"):
             p = os.path.join(rb, f)
             if os.path.exists(p):
                 os.remove(p)
+        # recordings
+        if os.path.isdir(os.path.join(self.root, "Recordings")):
+            shutil.rmtree(os.path.join(self.root, "Recordings"))
         # FM radio favourites
         if os.path.isdir(os.path.join(rb, "fmpresets")):
             shutil.rmtree(os.path.join(rb, "fmpresets"))
@@ -252,6 +258,8 @@ class Sim:
         total += sum(int(c.split()[1]) for c in cmds if c.startswith("hold"))
         total += sum(int(c.split()[1]) + 450 for c in cmds if c.startswith("centrehold"))
         total += sum(810 for c in cmds if c.startswith("double "))
+        total += sum((int(c.split()[2]) if len(c.split()) > 2 else 100) + 330
+                     for c in cmds if c.startswith("dpad "))
         time.sleep(n_keys * 0.62 + total / 1000 + 0.2)
 
     def shot(self, out_png):

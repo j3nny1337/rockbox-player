@@ -18,15 +18,14 @@
 %Fl(7,66-Cantarell-Light.fnt,16)
 #-- Icons --#
 %xl(SleepIcon,SleepStatus.bmp,2,1)
-#-- The tile's shadow frame and corners: Now Playing's album art ones --#
+#-- The tile's shadow frame: Now Playing's album art one --#
 %xl(BackdropL,WpsBackdropL.bmp,0,10)
 %xl(BackdropR,WpsBackdropR.bmp,170,10)
 %xl(BackdropT,WpsBackdropT.bmp,10,10)
 %xl(BackdropB,WpsBackdropB.bmp,10,180)
-%xl(FmTL,WpsTL.bmp,10,20)
-%xl(FmTR,WpsTR.bmp,162,20)
-%xl(FmBL,WpsBL.bmp,10,172)
-%xl(FmBR,WpsBR.bmp,162,172)
+# FmTile.bmp: a rounded square in the theme's blue, the album art's size and
+# corner radius (made by tools/theme/fm_tile.py at the Y2's size)
+%xl(FmTile,FmTile.bmp,10,20)
 #-- Bottom bar --#
 %xl(PlayerStatusButton,PlayerStatusButton.bmp,11,207)
 %xl(PlayerSlider,PlayerSlider.bmp)
@@ -40,7 +39,7 @@
 #------------ Background Layer ------------#
 %V(0,0,-,-,-)%VB
 %xd(BackdropL)%xd(BackdropT)%xd(BackdropR)%xd(BackdropB)
-%dr(10,20,160,160,3584e4)%xd(FmTL)%xd(FmTR)%xd(FmBL)%xd(FmBR)
+%xd(FmTile)
 %dr(0,199,-,1,4a494a)%xd(PlayerStatusButton)
 #
 #------------ Foreground Layer ------------#
@@ -64,8 +63,9 @@
 # which favourite, or how many there are
 %V(178,62,-4,23,5)
 %al%?Ti<%Ti of %Tc|%?if(%Tc, =, 1)<1 favourite|%?if(%Tc, >, 1)<%Tc favourites|No favourites yet>>>
+# how well it comes in (the chip doesn't report stereo), and Force Mono
 %V(178,88,-4,23,3)%Vf(e2e0e2)
-%al%?ts<Stereo|Mono>
+%al%?if(%tr, >=, -70)<Strong signal|%?if(%tr, >=, -82)<Weak signal|No signal>>%?ts<| · Mono>
 %V(178,112,-4,23,3)%Vf(bdbabd)
 %alSignal
 %V(178,138,120,10,-)%Vf(3584e4)

@@ -4,3 +4,7 @@ tests/.work/
 *.fnt
 .DS_Store
 dist/
+tools/y2fw/y2mic/build/
+
+# per-run logs
+tools/library/lyrics_log.tsv

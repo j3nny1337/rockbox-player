@@ -488,12 +488,19 @@ def test_y2_fm_radio():
         check("#define CONFIG_TUNER MT6627" in cfg, "Y2 config has the tuner")
         km = open(os.path.join(tree, "apps/keymaps/keymap-android.c"), encoding="utf-8").read()
         radio = km[km.index("button_context_radio[]"):km.index("}; /* button_context_radio */")]
-        check("ACTION_STD_NEXT,         BUTTON_DPAD_DOWN|BUTTON_REL" in radio, "radio: the wheel tunes")
-        check("ACTION_FM_NEXT_PRESET,   BUTTON_MEDIA_NEXT" in radio, "radio: Next goes to the next favourite")
-        check("ACTION_STD_NEXTREPEAT,   BUTTON_MEDIA_NEXT|BUTTON_REPEAT" in radio, "radio: held Next seeks")
+        # the Y2's buttons (its touch-key device): wheel DPAD_UP/DOWN, Prev/Next DPAD_LEFT/RIGHT
+        check("ACTION_STD_NEXTREPEAT,   BUTTON_DPAD_DOWN|BUTTON_REL" in radio, "radio: a wheel click seeks")
+        check("ACTION_FM_NEXT_PRESET,   BUTTON_DPAD_RIGHT|BUTTON_REL,      BUTTON_DPAD_RIGHT" in radio,
+              "radio: Next goes to the next favourite")
+        check("ACTION_STD_NEXT,         BUTTON_DPAD_RIGHT|BUTTON_REPEAT" in radio, "radio: held Next tunes in steps")
+        check("#define TUNED_RSSI      (-80)" in drv and "bool peak = rssi >= lo && rssi >= hi;" in drv,
+              "seek stops at -80 dBm peaks (measured: stations -43..-68, noise -85..-99)")
+        check('"setWakeMode"' in drv, "the FM player holds a wake lock (keeps playing with the screen off)")
     xml = make_rom.FM_PERMISSIONS.decode()
-    check('name="android.permission.SET_TIME"' in xml and 'gid="media"' in xml,
-          "package: SET_TIME holders (system apps: Rockbox) get the media group for /dev/fm")
+    # a built-in permission (from platform.xml): a group added to one of the
+    # framework's other permissions is dropped from the second boot on
+    check('name="android.permission.BLUETOOTH"' in xml and 'gid="media"' in xml,
+          "package: BLUETOOTH holders (Rockbox, built-in apps) get the media group for /dev/fm")
     eq((make_rom.FM_DEEMPHASIS_50, make_rom.FM_DEEMPHASIS_75),
        ("FM_RX_DEEMPHASIS_MT6627 = 0", "FM_RX_DEEMPHASIS_MT6627 = 1"), "package: 75 us de-emphasis (US)")
     y2cfg = open(os.path.join(REPO, "config", "y2.cfg"), encoding="utf-8").read()
@@ -538,7 +545,7 @@ def test_y2_memory():
                f"{b} configured with 32 MB (rerun configure)")
     api = int(re.search(r"#define PLUGIN_API_VERSION (\d+)",
                         open(os.path.join(tree, "apps", "plugin.h")).read()).group(1))
-    check(api >= 275, f"plugin API {api} >= 275 (8 MB and pre-FM-radio plugins refused, not crashing)")
+    check(api >= 276, f"plugin API {api} >= 276 (8 MB, pre-FM-radio and pre-microphone plugins refused, not crashing)")
 
 
 if __name__ == "__main__":

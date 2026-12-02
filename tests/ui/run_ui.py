@@ -10,6 +10,7 @@ Regions that change by themselves (clock, battery, elapsed time) are masked.
 Failures leave actual/expected/diff images in tests/.work/ui-failures/.
 """
 import argparse
+import re
 import os
 import shutil
 import sys
@@ -39,14 +40,18 @@ MASKS = {
         "home_clock": [(80, 0, 240, 24), (184, 26, 320, 116)],
         "wps_time": [(0, 196, 320, 240)],
         "pf_text": [(0, 176, 320, 240)],          # long names scroll
-        "fm_signal": [(174, 132, 304, 152)],       # the simulator's signal level wanders
+        "fm_freq": [(8, 18, 172, 182), (70, 205, 320, 235)],   # how far a held key tuned
     },
     "y2": {
         "battery": (387, 0, 480, 36),
         "home_clock": [(120, 0, 360, 36), (276, 40, 480, 176)],
         "wps_time": [(0, 294, 480, 360)],
         "pf_text": [(0, 264, 480, 360)],
-        "fm_signal": [(261, 198, 456, 228)],
+        "fm_freq": [(12, 27, 258, 273), (105, 307, 480, 353)],
+        # the recorder: the live level, the time, the file's name (the clock)
+        "rec_meter": [(262, 200, 480, 270)],
+        "rec_time": [(15, 30, 255, 200)],
+        "rec_file": [(0, 300, 480, 360)],
     },
 }
 
@@ -154,6 +159,61 @@ def big_track_transition(sim):
     finally:
         t.stop()
     sim.start()
+
+
+def mic_tone(sim, hz, cents=0.0, secs=4, rate=16000):
+    """What the simulated microphone hears (/sim_mic.raw, looped): a guitar-
+    like tone, hz detuned by cents; None: silence. Replaced in one step, so
+    the simulator never reads half a file."""
+    path = os.path.join(sim.root, "sim_mic.raw")
+    if hz is None:
+        if os.path.exists(path):
+            os.remove(path)
+        return
+    import math, struct
+    f = hz * 2 ** (cents / 1200)
+    harm = (1, .6, .4, .25, .15)
+    data = b"".join(struct.pack("<h", int(2000 * sum(
+        a * math.sin(2 * math.pi * f * (k + 1) * t / rate) for k, a in enumerate(harm))))
+        for t in range(int(rate * secs)))
+    open(path + ".tmp", "wb").write(data)
+    os.replace(path + ".tmp", path)
+
+
+def tuner_cfg_text(sim):
+    for rel in ("rocks.data/tuner.cfg", "rocks/apps/tuner.cfg"):
+        p = os.path.join(sim.root, ".rockbox", rel)
+        if os.path.exists(p):
+            return open(p, encoding="utf-8", errors="replace").read()
+    return ""
+
+
+def recordings(sim):
+    d = os.path.join(sim.root, "Recordings")
+    return sorted(os.path.join(d, f) for f in os.listdir(d)) if os.path.isdir(d) else []
+
+
+def wav_ok(path, min_secs, max_secs):
+    """A WAV Rockbox (and anything else) reads: 44.1 kHz mono 16-bit, the
+    header's sizes matching the file, min..max seconds long."""
+    import wave
+    try:
+        with wave.open(path) as w:
+            secs = w.getnframes() / w.getframerate()
+            ok = (w.getframerate(), w.getnchannels(), w.getsampwidth()) == (44100, 1, 2)
+    except Exception as e:
+        print(f"    {path}: {e}")
+        return False
+    print(f"    {os.path.basename(path)}: {secs:.1f} s")
+    return ok and min_secs <= secs <= max_secs
+
+
+def recorder_cfg_text(sim):
+    for rel in ("rocks.data/recorder.cfg", "rocks/apps/recorder.cfg"):
+        p = os.path.join(sim.root, ".rockbox", rel)
+        if os.path.exists(p):
+            return open(p, encoding="utf-8", errors="replace").read()
+    return ""
 
 
 def log_mark(sim):
@@ -315,26 +375,35 @@ def scenarios():
             lambda s: s.press("back", wait=3000),
             ("shot", "view_album_back_to_wps", ["wps_time"]),
         ],
-        # Y2 FM radio (Rockbox's own): Home > FM Radio, the wheel tunes,
-        # Centre makes a favourite, held Next seeks (the simulator's tuner has
-        # one station, 99.5), Prev/Next go through the favourites, Play/Pause
-        # mutes the radio instead of starting the music, held Centre: menu
+        # Y2 FM radio (Rockbox's own), with the Y2's real buttons ("dpad":
+        # the simulator's arrow keys are touch-grid buttons): the wheel
+        # seeks (the simulator's tuner has two stations, 89.1 and 99.5),
+        # Centre makes a favourite, Prev/Next (left/right) go through the
+        # favourites and held tune in steps, Play/Pause mutes the radio
+        # instead of starting the music, held Centre: menu
         "fm_radio": [
             lambda s: s.press(*(["down"] * 8), wait=1000),
             ("shot", "home_fm_radio", ["home_clock"]),
             lambda s: s.press("select", wait=3000),
-            ("shot", "fm_radio", ["fm_signal"]),             # 87.9, no favourites
-            lambda s: s.press("down", "down", "down", wait=1500),
-            ("shot", "fm_tuned", ["fm_signal"]),             # 88.5
+            ("shot", "fm_radio", []),                       # 87.9, no signal
+            lambda s: s.press("dpad down", wait=6000),
+            ("shot", "fm_seek", []),                        # seeks to 89.1
             lambda s: s.press("select", wait=2500),
-            ("shot", "fm_favourite", ["fm_signal"]),         # Favourite, 1 of 1
+            ("shot", "fm_favourite", []),                   # Favourite, 1 of 1
             ("expect", "favourite saved in fmpresets/favourites.fmr",
-             lambda s: "88500000:" in fm_presets_text(s)),
-            lambda s: s.press("h1500:]", wait=12000),
-            ("shot", "fm_seek", ["fm_signal"]),              # stopped at 99.5, stereo
-            lambda s: s.press("select", wait=2500),
-            lambda s: s.press("[", wait=1500),
-            ("shot", "fm_prev_favourite", ["fm_signal"]),    # back to 88.5, 1 of 2
+             lambda s: "89100000:" in fm_presets_text(s)),
+            lambda s: s.press("dpad down", wait=8000),
+            lambda s: s.press("select", wait=2500),         # 99.5: favourite 2
+            lambda s: s.press("dpad left", wait=2000),
+            ("shot", "fm_prev_favourite", []),              # back to 89.1, 1 of 2
+            lambda s: s.press("dpad right", wait=2000),
+            ("shot", "fm_next_favourite", []),              # 99.5, 2 of 2
+            lambda s: s.press("dpad left 1200", wait=2500),
+            ("shot", "fm_fine_tuned", ["fm_freq"]),         # off the favourite: "FM Radio"
+            # five quick wheel clicks: one seek at a time, absorbed while
+            # it runs, so it ends on a station and doesn't keep going
+            lambda s: s.press(*(["dpad down"] * 5), wait=9000),
+            ("shot", "fm_after_fast_wheel", []),            # on a station, settled
             lambda s: s.press("play", wait=2000),
             ("expect", "Play/Pause doesn't start the music behind the radio",
              lambda s: "Codec: entering run state" not in s.log_text()),
@@ -346,7 +415,59 @@ def scenarios():
             lambda s: s.press("back", "w2000"),
             lambda s: (s.stop(), s.start(), s.press("w3000")),
             lambda s: s.press(*(["down"] * 8), "select", wait=3000),
-            ("shot", "fm_after_restart", ["fm_signal"]),     # 99.5, 2 of 2
+            ("shot", "fm_after_restart", []),
+        ],
+        # Y2 guitar tuner (home menu, after FM Radio), listening to the
+        # simulated microphone: a string's note, how far off, the string;
+        # the wheel changes the tuning (Standard ... Chromatic)
+        "tuner": [
+            lambda s: mic_tone(s, 110.0, +12),              # A string, 12 cents sharp
+            lambda s: s.press(*(["down"] * 9), wait=1000),
+            ("shot", "home_tuner", ["home_clock"]),
+            lambda s: s.press("select", wait=5000),
+            ("shot", "tuner_a_sharp", []),
+            lambda s: (mic_tone(s, 82.41, -2), time.sleep(6)),   # low E, in tune
+            ("shot", "tuner_e_in_tune", []),
+            lambda s: s.press("dpad down", wait=6000),      # Drop D: E is 2 semitones sharp
+            ("shot", "tuner_drop_d", []),
+            lambda s: (mic_tone(s, None), time.sleep(5)),   # quiet: held, then cleared
+            ("shot", "tuner_quiet", []),
+            lambda s: s.press(*(["dpad down"] * 6), wait=1000),   # to Chromatic
+            lambda s: (mic_tone(s, 466.16), time.sleep(6)), # A#4
+            ("shot", "tuner_chromatic", []),
+            lambda s: (mic_tone(s, None), s.press("back", wait=2500)),
+            ("expect", "the tuning is remembered (tuner.cfg: Chromatic)",
+             lambda s: re.search(r"^tuning:\s*7$", tuner_cfg_text(s), re.M)),
+            ("shot", "tuner_back_home", ["home_clock"]),
+        ],
+        # Y2 recorder (home menu, after Tuner): the level meter before
+        # recording, Centre records/pauses, the wheel sets the gain, Menu
+        # saves a WAV in Recordings; a headset mic shows as the input
+        "recorder": [
+            lambda s: mic_tone(s, 220.0),                   # something to hear
+            lambda s: s.press(*(["down"] * 10), wait=1000),
+            ("shot", "home_recorder", ["home_clock"]),
+            lambda s: s.press("select", wait=4000),
+            ("shot", "recorder_ready", ["rec_meter"]),
+            lambda s: s.press("dpad down", "dpad down", wait=1500),   # +12 dB
+            lambda s: s.press("select", wait=6000),         # record ~6 s
+            ("shot", "recorder_recording", ["rec_meter", "rec_time", "rec_file"]),
+            lambda s: s.press("select", wait=3000),         # pause
+            ("shot", "recorder_paused", ["rec_meter", "rec_time", "rec_file"]),
+            lambda s: (open(os.path.join(s.root, "sim_mic_headset"), "w").close(),
+                       s.press("select", wait=4000)),       # resume, headset in
+            ("shot", "recorder_headset", ["rec_meter", "rec_time", "rec_file"]),
+            lambda s: s.press("back", wait=4000),           # stop: saved
+            ("expect", "one recording saved in Recordings",
+             lambda s: len(recordings(s)) == 1),
+            ("expect", "it's a 44.1 kHz mono WAV of the recorded time (~10 s, not the pause)",
+             lambda s: recordings(s) and wav_ok(recordings(s)[0], 7, 13)),
+            ("shot", "recorder_saved", ["rec_meter", "rec_file"]),
+            lambda s: (mic_tone(s, None), os.remove(os.path.join(s.root, "sim_mic_headset")),
+                       s.press("back", wait=2500)),         # leave
+            ("expect", "the gain is remembered (recorder.cfg: +12 dB)",
+             lambda s: re.search(r"^gain:\s*12$", recorder_cfg_text(s), re.M)),
+            ("shot", "recorder_back_home", ["home_clock"]),
         ],
         # sorting by year puts the newest first
         "year_sort": [
@@ -450,7 +571,9 @@ def compare(actual, golden, masks):
 
 
 # scenarios for one device only
-DEVICE_ONLY = {"fm_radio": "y2"}       # the iPod has no tuner
+DEVICE_ONLY = {"fm_radio": "y2",       # the iPod has no tuner
+               "tuner": "y2",          # nor a microphone
+               "recorder": "y2"}
 
 
 def run(device, names, update, keep, setup):

@@ -87,11 +87,21 @@ in version strings and the dark default theme, so v1.0 applied unchanged.
 |---|---|---|
 | NDK r10e | `dl.google.com/android/repository/android-ndk-r10e-darwin-x86_64.zip` (SHA-1 `6be8598e…1294`) | `android-ndk-r10e/` |
 | SDK build-tools 19.1 | `…/repository/build-tools_r19.1-macosx.zip` | `sdk/build-tools/19.1.0/` |
+| SDK build-tools 28.0.3 | `…/repository/build-tools_r28.0.3-macosx.zip` (SHA-1 `f8c333a2…cd83a`) | `sdk/build-tools/28.0.3/` (the zip's `android-9/`, renamed) |
 | Android 4.4 platform | `…/repository/android-19_r04.zip` | `sdk/platforms/android-19/` |
 | JDK 8 | Azul Zulu 8 for macOS aarch64 (tar.gz) | `zulu8.*-macosx_aarch64/` |
 | e2fsprogs | `brew install e2fsprogs` | `/opt/homebrew/opt/e2fsprogs` |
 
-The NDK and build-tools are x86_64 and run under Rosetta.
+The NDK and build-tools are x86_64 and run under Rosetta. 19.1's `aapt` and
+`zipalign` are 32-bit, which macOS no longer runs: the microphone helper app
+takes those two from 28.0.3 (and `dx` from 19.1, for dex files Android 4.4
+reads).
+
+Fonts (`$FONT_SRC`): besides Cantarell Regular/Bold and Noto Sans CJK, the
+tuner's note names come from **Cantarell Light**: GNOME's
+`cantarell-fonts-0.303.1.tar.xz` (SHA-256 `f9463a06…530411`,
+`prebuilt/Cantarell-VF.otf`), cut to weight 300 with
+`python -m fontTools.varLib.instancer Cantarell-VF.otf wght=300 -o Cantarell-Light.otf`.
 
 ## Memory
 
@@ -100,8 +110,8 @@ uses 8). Rockbox allocates one static block of that size minus 768 KB for
 fonts, the theme, plugins' buffers and the playback buffer; at 8 MB that block
 was smaller than a single ~20 MB FLAC, and playback could stall at the next
 track. Plugins are built against the memory size, so the Y2's plugin API
-version is 274: a plugin built for the 8 MB core is refused ("incompatible")
-rather than crashing. After flashing a firmware from before this change, run
+version went to 274 (275: FM radio input, 276: microphone): a plugin built
+for an older core is refused ("incompatible") rather than crashing. After flashing a firmware from before this change, run
 `tools/y2/y2.py update` before opening the cover flow.
 
 ## FM radio
@@ -116,27 +126,86 @@ Rockbox's own radio screen drives the MediaTek MT6627 receiver
   `MEDIATEK://MEDIAPLAYER_PLAYERTYPE_FM` (what MediaTek's FM app does), on the
   music stream, so the volume buttons work as for music.
 - **Access**: `/dev/fm` is `0660 system:media`. The package adds
-  `/system/etc/permissions/rockbox-fm.xml`, which gives the system apps holding
-  `SET_TIME` (Rockbox is one) the `media` group, like `ACCESS_MTK_MMHW` does
-  for MediaTek's app. It takes effect from the first boot after flashing.
+  `/system/etc/permissions/rockbox-fm.xml`, which gives the apps holding
+  `BLUETOOTH` (Rockbox and a few built-in apps) the `media` group. Only a
+  built-in permission's group mapping survives Android's saved package
+  settings: `SET_TIME` isn't granted to Rockbox, and `MODIFY_AUDIO_SETTINGS`'s
+  mapping is replaced from the second boot on.
 - **De-emphasis**: `/system/etc/fmr/mt6627_fm_cust.cfg` is set to 75 µs (US);
   MediaTek ships 50 µs (China), which sounds harsh on US stations.
-- **Seek** stops at -95 dBm (`TUNED_RSSI`), lower than MediaTek's own seek, so
-  weak local stations aren't skipped; the screen's signal meter shows the rest.
-  Force Mono (radio menu) cuts the hiss on weak stations.
+- **Seek** stops where the signal is at least -80 dBm (`TUNED_RSSI`) and a
+  peak against its neighbours ±100 kHz (adjacent stations bleed in at -65 to
+  -75); measured on the Y2 with the headphones as the aerial. Force Mono
+  (radio menu) cuts the hiss on weak stations; the chip never reports stereo.
 - **Log**: power-up, the audio player and every seek stop go to the Y2 log
   (`FMRadio:native ...` in `y2_rockbox_v99_runtime_completion_marker.txt`).
 
-Checked only on the simulator so far; on the device, confirm and adjust in
-`radio-android.c` if needed: the stereo flag's value (`FM_GET_IS_STEREO`), the
-mono/stereo and antenna values, the signal scale (`MT6627_RSSI_MIN/MAX`) and
-the seek threshold. The Y2 runs adb as root (`ro.secure=0`), so with Android's
-platform tools these can be tried live (`adb shell`).
+The Y2 runs adb as root (`ro.secure=0`): `tools/y2fw/fmprobe` reads the
+chip's signal per frequency live.
 
-Controls: wheel tunes; Prev/Next go through the favourites, held they seek;
-Centre makes the station a favourite (or not); held Centre is the radio menu;
-Play/Pause mutes; Back leaves with the radio playing, held Back lists the
-favourites. Favourites are saved in `/.rockbox/fmpresets/favourites.fmr`.
+Controls: the wheel seeks; Prev/Next go through the favourites, held they
+tune in steps; Centre makes the station a favourite (or not); held Centre is
+the radio menu; Play/Pause mutes; Back leaves with the radio playing, held
+Back lists the favourites. Favourites are saved in
+`/.rockbox/fmpresets/favourites.fmr`.
+
+## Guitar tuner
+
+Home > Tuner (`apps/plugins/tuner.c`): the microphone's pitch (YIN, 16 kHz,
+a new estimate every 32 ms, the median of the last five), shown as the
+nearest string of the tuning, or the nearest note in Chromatic, with how many
+cents off. The wheel picks the tuning (Standard, Drop D, Half step down,
+DADGAD, Open G, Open D, Drop C, Chromatic), Prev/Next the reference A4
+(430-450 Hz), Menu leaves; both are remembered (`tuner.cfg`). Music pauses
+while it's open and resumes after.
+
+**The microphone.** Rockbox.apk ships unchanged and has no `RECORD_AUDIO`, so
+a small helper app records instead: `org.rockbox.y2mic`
+(`tools/y2fw/y2mic`, built by `y2mic/build.sh`, installed by the package as
+`/system/app/RockboxMic.apk`). Its content provider hands the core
+(`mic-android.c`, `app_mic.h`, plugin API 276) the read end of a pipe of
+16-bit mono PCM; closing it stops the recording. It answers only `org.rockbox`
+(and adb's shell/root). The helper is signed with a local key made on first
+build (`~/.config/rockbox-player/y2mic.keystore`): keep it, or a later
+helper won't install over this one except by reflashing.
+
+The Y2's microphone hears a 440 Hz tone at exactly 440.0 Hz; it's quiet
+(room noise about -61 dBFS), so the tuner gates on the level above the room.
+The simulator's microphone plays `/sim_mic.raw` from its disk (the UI test
+writes guitar tones there).
+
+## Recorder
+
+Home > Recorder (`apps/plugins/recorder.c`): the microphone (`app_mic.h`) at
+44.1 kHz mono, written as WAV to `Recordings/` on the card
+(`/storage/sdcard1`, else internal storage), named by date and time, with a
+LIST/INFO title so Now Playing shows "Recording 2 Dec 09:41". The header's
+sizes are rewritten every 5 s, so a recording cut short (battery, crash)
+still plays. Android records from a wired headset's microphone when one is
+plugged in; the helper's `content://org.rockbox.y2mic/input` type says
+which ("headset"/"builtin"). Software gain 0..+30 dB in 3 dB steps (the
+built-in microphone is quiet). The tuner and the recorder share their look
+(`apps/plugins/lib/adw_screen.c`).
+
+The screen state isn't known to plugins on the Y2 (no Rockbox backlight
+control), so instead of closing the microphone when the screen goes off,
+the recorder closes it after five minutes without a press while not
+recording. While recording, Android's audio input keeps the CPU awake.
+
+USB microphones don't work: the Y2's USB-C port is device-only (it never
+supplies power or switches to host for a cable that does so on a Mac), and
+the kernel (3.4.67) has no `snd-usb-audio`.
+
+## Playback wake lock
+
+Rockbox holds no wake lock of its own, and with the screen off Android's
+audio output keeps the CPU awake only while it plays (it lets go ~3 s after
+it stops). If Rockbox's PCM ran dry at a track change, the Y2 could suspend
+with Rockbox frozen mid handover: the next title, no art, no sound until a
+skip. `pcm-android.c` holds a partial wake lock while the PCM plays and for a
+minute after it stops (made over JNI; Rockbox.apk already has `WAKE_LOCK`).
+Track changes, a next track that isn't ready at a handover and PCM
+starts/stops ("ran dry") go to the Y2 log as `Playback: ...`.
 
 ## Installing it
 

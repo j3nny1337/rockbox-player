@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rockbox microphone helper (rockbox-player, Innioasis Y2).
+
+     The stock Rockbox.apk ships unchanged (its signature) and has no
+     RECORD_AUDIO permission, so Rockbox can't open the microphone itself.
+     This helper holds the permission and hands the microphone to Rockbox as
+     a stream of raw PCM through a content provider: Rockbox's core opens
+     content://org.rockbox.y2mic/mic?rate=16000 and reads 16-bit mono
+     little-endian samples until it closes the stream; the type of
+     content://org.rockbox.y2mic/input is the microphone in use ("headset"
+     or "builtin"). Only org.rockbox
+     (and adb's shell/root, for diagnostics) may open it. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.rockbox.y2mic"
+    android:versionCode="2"
+    android:versionName="1.1">
+    <uses-sdk android:minSdkVersion="19" android:targetSdkVersion="19" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <application android:label="Rockbox microphone" android:allowBackup="false">
+        <provider android:name=".MicProvider"
+            android:authorities="org.rockbox.y2mic"
+            android:exported="true" />
+    </application>
+</manifest>

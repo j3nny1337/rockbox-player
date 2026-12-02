@@ -78,17 +78,14 @@ def debugfs(image, *cmds, write=False, fake_time=None):
 FM_CUST = "/etc/fmr/mt6627_fm_cust.cfg"
 FM_DEEMPHASIS_50 = "FM_RX_DEEMPHASIS_MT6627 = 0"
 FM_DEEMPHASIS_75 = "FM_RX_DEEMPHASIS_MT6627 = 1"
-FM_PERMISSIONS = b"""<?xml version="1.0" encoding="utf-8"?>
-<!-- rockbox-player: Rockbox's FM radio opens /dev/fm (0660 system:media).
-     SET_TIME is only granted to system apps (Rockbox is one, in /system/app);
-     holding it also gives the media group, as ACCESS_MTK_MMHW does for
-     MediaTek's FM app (platform.xml). -->
-<permissions>
-    <permission name="android.permission.SET_TIME" >
-        <group gid="media" />
-    </permission>
-</permissions>
-"""
+FM_PERMISSIONS = open(os.path.join(os.path.dirname(__file__), "rockbox-fm.xml"), "rb").read()
+# Our plugins the official package has no place for: shipped as additions
+NEW_PLUGINS = [".rockbox/rocks/apps/tuner.rock",     # the guitar tuner
+               ".rockbox/rocks/apps/recorder.rock"]  # the recorder
+# The microphone helper the tuner and the recorder need (tools/y2fw/y2mic: Rockbox.apk ships
+# unchanged and has no RECORD_AUDIO), as a system app
+MIC_APK = os.path.join(os.path.dirname(__file__), "y2mic", "build", "y2mic.apk")
+MIC_APK_PATH = "/app/RockboxMic.apk"
 
 
 def dump(image, path, dest):
@@ -224,6 +221,14 @@ def main():
         print(f"resources: {len(replace)} replaced ({len(moved)} plugins matched by name in other folders), "
               f"{len(skipped)} not shipped by the official package: {skipped}")
         ship = {}
+        for n in NEW_PLUGINS:
+            if n not in ours:
+                raise SystemExit(f"{n} missing from our build")
+            if n in off:
+                raise SystemExit(f"{n} is in the official package now: replace it instead")
+            ship[n] = ours[n]
+            skipped = [x for x in skipped if x != n]
+        print(f"new plugins: {', '.join(NEW_PLUGINS)}")
         for d in a.rockbox_dir:
             ship.update(tree_files(d, ".rockbox/"))
         if a.pictureflow:
@@ -261,10 +266,23 @@ def main():
 
         files = {"/lib/librockbox.so": our_core, "/lib/libmisc.so": new_misc}
         # FM radio (Rockbox's own, radio-android.c): /dev/fm is 0660
-        # system:media, so the system apps that hold SET_TIME (Rockbox is one)
-        # also get the media group; and the receiver de-emphasis for the US
+        # system:media, so BLUETOOTH holders (Rockbox and built-in apps) also
+        # get the media group (rockbox-fm.xml says why that permission); and
+        # the receiver de-emphasis for the US
         # (75 us; MediaTek ships the Chinese 50 us)
         files["/etc/permissions/rockbox-fm.xml"] = FM_PERMISSIONS
+        # the tuner's microphone: the helper app, checked to be what Rockbox's
+        # core opens (mic-android.c) and to have the permission
+        mic = open(MIC_APK, "rb").read()
+        with zipfile.ZipFile(io.BytesIO(mic)) as z:
+            xml = z.read("AndroidManifest.xml")
+            if "classes.dex" not in z.namelist():
+                raise SystemExit("y2mic.apk has no code")
+        for want in (b"org.rockbox.y2mic", b"android.permission.RECORD_AUDIO", b".MicProvider"):
+            if want not in xml and want.decode().encode("utf-16le") not in xml:
+                raise SystemExit(f"y2mic.apk: {want.decode()} missing from its manifest")
+        files[MIC_APK_PATH] = mic
+        print(f"microphone helper: {MIC_APK_PATH} ({len(mic)} bytes)")
         cust = dump(raw, FM_CUST, os.path.join(work, "fm_cust")).decode()
         if FM_DEEMPHASIS_50 not in cust:
             raise SystemExit(f"{FM_CUST}: no '{FM_DEEMPHASIS_50}' to change")
@@ -338,6 +356,7 @@ def main():
             "libmisc.so entries added (theme, fonts, config, pictureflow)": sorted(ship),
             "libmisc.so official entries replaced by the shipped setup": theme_replaces,
             "unchanged": "every other zip member, every other system file, Rockbox.apk",
+            "system apps added": {MIC_APK_PATH: "org.rockbox.y2mic, the tuner's microphone"},
         }
         json.dump(manifest, open(os.path.join(a.out, "MANIFEST.json"), "w"), indent=2, ensure_ascii=False)
         with open(os.path.join(a.out, "SHA256SUMS.txt"), "w") as f:

@@ -27,6 +27,8 @@ echo "== native build: unmodified V2.5 ($Y2_VANILLA_TREE)"
 ${0:A:h}/build_native.sh $Y2_VANILLA_TREE
 echo "== native build: ours ($Y2_TREE @ $ver)"
 ${0:A:h}/build_native.sh $Y2_TREE
+echo "== microphone helper app (the tuner)"
+${0:A:h}/y2mic/build.sh
 
 stage=$(mktemp -d)
 trap 'rm -rf $stage' EXIT

@@ -1,5 +1,39 @@
 # Changelog
 
+## v1.5 — 2026-12-02 — tuner, recorder, playback wake lock (plugin API 276)
+
+- Y2: guitar tuner (Home > Tuner). Listens through the Y2's microphone and
+  shows the nearest string, how many cents off, and a meter; the tile turns
+  green within 5 cents. Wheel: tuning (Standard, Drop D, Half step down,
+  DADGAD, Open G, Open D, Drop C, Chromatic); Prev/Next: A4 430-450 Hz.
+  Styled like the FM screen; the big light font gains the note letters
+  (Cantarell Light).
+- Y2: recorder (Home > Recorder). Records the built-in microphone, or a
+  wired headset's microphone when one is plugged in, to 44.1 kHz mono WAV
+  files in Recordings on the card (titled "Recording 2 Dec 09:41", so they
+  play back like any track). Centre/Play records, pauses and resumes; the
+  wheel sets the gain (0 to +30 dB); Menu saves. A level meter with peak
+  hold and a "Too loud" warning, the time recorded and the space left. Stops
+  and saves by itself when the card or the battery runs low. Left alone
+  without recording, it closes the microphone after five minutes.
+- Y2: a microphone helper app (org.rockbox.y2mic, a system app in the
+  package) records for Rockbox, which can't hold the permission itself, and
+  says which microphone Android uses; plugin API 276 adds the microphone.
+- Tuner: the home menu shows it with a music note.
+- USB microphones (e.g. a Blue Yeti) can't work: the Y2's USB port doesn't
+  act as a host (no power, nothing detected), and its kernel has no USB
+  audio driver.
+- Y2: playback holds a wake lock while playing (and a minute after it stops),
+  so a track change with the screen off can't freeze half way (Blue: Carey
+  into Blue stopped with no art); playback events go to the Y2 log.
+- Y2: the FM radio powers the receiver down when Rockbox restarts (after a
+  USB unplug), and resets a receiver left on, so the radio doesn't lose its
+  signal after a restart.
+- Tests: tuner and recorder UI scenarios (simulated microphone; the saved
+  WAV is checked).
+- Repo: published on GitHub with the two Rockbox source branches; the
+  personal genre map moved to $RB_DATA (an example stays), GPL-2.0 LICENSE.
+
 ## v1.4.1 — 2026-12-01 — plugin API 275
 
 - Y2: plugin API 275. The FM input adds two functions in the middle of the

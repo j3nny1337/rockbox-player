@@ -12,6 +12,8 @@ $PY -I ${0:A:h}/themescale.py $ADW_THEME $OUT adwaitapod_dark_simplified 1.5 \
   --sub '%St(backlight on button hold)::%St(battery display)' \
   --sub 'setting,brightness)::setting,volume)' \
   --sub '%?mh<|%Vd(ScrollReminder)%?mp<::%?mh<|%?mp<'
+# the FM screen's rounded tile (the album art's size and corner radius, 1.5x)
+$PY -I ${0:A:h}/fm_tile.py $OUT/.rockbox/wps/adwaitapod_dark_simplified/FmTile.bmp 240 12
 # The Y2 has no hold switch ("backlight on button hold" doesn't exist there;
 # "battery display" is never "off", which keeps the normal lockscreen branch)
 # and no Rockbox brightness control.
