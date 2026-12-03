@@ -11,6 +11,11 @@
   A track and its .lrc get the same new name, so lyrics still match.
 - Names are written in Unicode NFC, the form tags use, so Rockbox finds
   <album>.jpg art for accented album names.
+- Paths Rockbox can't open are shortened on the card only: Rockbox's paths
+  are at most 260 bytes (MAX_PATH), and on the Y2 they start
+  /storage/sdcard1/Music/. A file whose path would be longer than
+  CARD_PATH_MAX loses the "Artist - Album - " before its track number, then
+  as much of the end of its name as needed; its .lrc and .jpg keep matching.
 - Only new or changed files are copied (size, or newer than the card copy);
   each goes to a temporary name first, so an interrupted run leaves no
   half-written tracks. Run it again to continue.
@@ -29,6 +34,31 @@ SKIP_FILES = {".DS_Store", "Thumbs.db", ".localized"}
 SKIP_SUFFIXES = (".csv", ".csv.bak", ".partial")
 FAT_BAD = set('\\/:*?"<>|')
 FAT_MTIME_SLACK = 2.0          # FAT stores times in 2-second steps
+# where the Music folder is on the Y2, and the longest path Rockbox is given
+# (MAX_PATH 260, less a margin): longer ones can't be listed or played
+DEVICE_MUSIC = "/storage/sdcard1/Music/"
+CARD_PATH_MAX = 250
+
+
+def device_len(card_rel):
+    return len((DEVICE_MUSIC + card_rel).encode("utf-8"))
+
+
+def short_stem(dir_rel, stem, ext_len):
+    """The stem shortened so dir_rel/stem + the longest sibling extension
+    fits in CARD_PATH_MAX on the Y2."""
+    budget = CARD_PATH_MAX - device_len(dir_rel + "/") - ext_len
+    if len(stem.encode("utf-8")) <= budget:
+        return stem
+    # "Artist - Album - 17 - Title" -> "17 - Title": the folder says the rest
+    parts = stem.split(" - ")
+    for i, part in enumerate(parts[:-1]):
+        if part.strip().isdigit() and i > 0:
+            stem = " - ".join(parts[i:])
+            break
+    while len(stem.encode("utf-8")) > budget and stem:
+        stem = stem[:-1]
+    return stem.rstrip(" .-,") or "_"
 
 
 def fat_name(name):
@@ -69,10 +99,18 @@ def plan(src):
         dirs.sort()
         rel_dir = os.path.relpath(d, src)
         parts = [] if rel_dir == "." else rel_dir.split(os.sep)
+        card_dir = "/".join(fat_name(p) for p in parts)
+        # files sharing a stem (track, .lrc, .jpg) get one shortened stem
+        longest_ext = {}
+        for f in files:
+            stem, ext = os.path.splitext(fat_name(f))
+            longest_ext[stem] = max(longest_ext.get(stem, 0), len(ext.encode("utf-8")))
         for f in sorted(files):
             if not wanted(parts + [f]):
                 continue
-            card = "/".join(fat_name(p) for p in parts + [f])
+            stem, ext = os.path.splitext(fat_name(f))
+            stem = short_stem(card_dir, stem, longest_ext[stem])
+            card = (card_dir + "/" if card_dir else "") + stem + ext
             lib = os.path.join(d, f)
             key = card.casefold()          # FAT is case-insensitive
             if key in mapping:

@@ -22,4 +22,11 @@ if ! cc -std=gnu99 -Wall -Wextra -Werror -fsanitize=address,undefined -g \
   echo "FAIL [y2] volume step tests: build failed"; rc=1
 elif res=$($out 2>&1); then echo "PASS [y2] volume step tests: ${res##*$'\n'}"
 else echo "$res"; echo "FAIL [y2] volume step tests"; rc=1; fi
+# Y2: the power button's double/triple press timing (power-multipress.h)
+out=$H/../.work/test_power_multipress
+if ! cc -std=gnu99 -Wall -Wextra -Werror -fsanitize=address,undefined -g \
+      -I$Y2_TREE/firmware/target/hosted/android $H/test_power_multipress.c -o $out 2>&1; then
+  echo "FAIL [y2] power button tests: build failed"; rc=1
+elif res=$($out 2>&1); then echo "PASS [y2] power button tests: ${res##*$'\n'}"
+else echo "$res"; echo "FAIL [y2] power button tests"; rc=1; fi
 exit $rc

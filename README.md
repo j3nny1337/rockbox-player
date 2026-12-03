@@ -1,4 +1,4 @@
-# Rockbox player customisations — v1.5
+# Rockbox player customisations — v1.6
 
 Synced, translated lyrics and cover-flow browsing for Rockbox on two players,
 with the Adwaitapod theme:
@@ -30,6 +30,10 @@ with the Adwaitapod theme:
   string of eight tunings (or any note), cents off and a meter.
 - **Y2 recorder** (Home > Recorder): built-in or headset microphone to WAV
   files, with gain and a level meter.
+- **Y2 power button**: pressed twice, play/pause; three times, the next
+  track; with the screen on or off.
+- **Y2 battery life**: about 25 hours of playback (from about 10): V2.5's
+  route broker no longer starts a Java VM three times a second.
 - **Y2 install automation** (`tools/y2/y2.py`): firmware package, card copy,
   updates after a reflash, settings; see docs/INSTALL.md.
 

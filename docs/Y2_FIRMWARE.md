@@ -105,14 +105,18 @@ tuner's note names come from **Cantarell Light**: GNOME's
 
 ## Memory
 
-The Y2 target is configured with 32 MB (`tools/configure`, target 201; V2.5
-uses 8). Rockbox allocates one static block of that size minus 768 KB for
-fonts, the theme, plugins' buffers and the playback buffer; at 8 MB that block
-was smaller than a single ~20 MB FLAC, and playback could stall at the next
-track. Plugins are built against the memory size, so the Y2's plugin API
-version went to 274 (275: FM radio input, 276: microphone): a plugin built
-for an older core is refused ("incompatible") rather than crashing. After flashing a firmware from before this change, run
-`tools/y2/y2.py update` before opening the cover flow.
+The Y2 target is configured with 64 MB (`tools/configure`, target 201; V2.5
+uses 8, we used 32 until v1.6). Rockbox allocates one static block of that
+size minus 768 KB for fonts, the theme, plugins' buffers and the playback
+buffer. At 8 MB that block was smaller than a single ~20 MB FLAC; at 32 MB a
+27 MB track filled it, the next track's album art got no room, and since art
+loads before audio the next track never got its audio (fixed in playback.c
+too: the track that has to play goes on without its art). The Y2 has about
+970 MB of RAM. Plugins are built against the memory size, so the Y2's plugin
+API version goes up with it (274: 32 MB, 278: 64 MB): a plugin built for
+another size is refused ("incompatible") rather than crashing. After flashing
+a firmware from before a change, run `tools/y2/y2.py update` before opening
+the cover flow.
 
 ## FM radio
 
@@ -195,6 +199,47 @@ recording. While recording, Android's audio input keeps the CPU awake.
 USB microphones don't work: the Y2's USB-C port is device-only (it never
 supplies power or switches to host for a cable that does so on a Mac), and
 the kernel (3.4.67) has no `snd-usb-audio`.
+
+## Power button
+
+Pressed twice quickly (each release to the next press within 0.5 s), the
+power button plays or pauses; three times, it skips to the next track; a press
+held longer than 0.7 s doesn't count (that's Android's power menu). Android
+keeps the power key from apps, so `powerkey-android.c` reads it from the
+kernel (`/dev/input/event*`, the device with `KEY_POWER`) on a thread of its
+own, next to Android, which still turns the screen on and off with each
+press. The timing is `power-multipress.h` (host-tested in tests/unit). The
+actions go into the button queue as a headset's play/pause and next keys,
+tagged with button data `0x504b` so the recorder can ignore them. The input
+devices are `0660 root:input`: `/system/etc/permissions/rockbox-input.xml`
+gives the input group to BLUETOOTH holders, as `rockbox-fm.xml` does the
+media group (it takes effect after a reboot). A short wake lock covers the
+counting when a press comes in from sleep.
+
+## System fixes
+
+- `/system/xbin/preloadfiles.sh`: MediaTek's script copies preloaded media
+  once, but `init.project.rc` puts its `oneshot` under the `on` trigger, so
+  init restarted it every 5 seconds forever (a shell, a failed mkdir and
+  property changes each time, whenever the Y2 was awake). The package's
+  version does the same and then sleeps. make_rom takes the official script
+  from the image, checks its hash and appends our ending (the repo holds
+  only our change); replaced files keep the official permissions (it stays
+  executable).
+
+- `/system/etc/y2_boot_route_broker.sh`: V2.5's route guard
+  (`/sbin/y2v40routeguard.sh`) runs its `poll` every second for as long as
+  the Y2 is on, and each poll ran `content query` three times. `content`
+  starts a Java VM, so that was about a third of the CPU, screen on or off,
+  playing or not (measured: 31% busy while playing with the screen off; the
+  running processes accounted for a seventh of it). The provider
+  (`Y2BootRouteProvider`) keeps each mailbox in a SharedPreferences file
+  written with `commit()`, so the package's version reads
+  `/data/data/org.rockbox/shared_prefs/{y2_usb_cleanup_ipc,y2_clock_ipc,
+  y2_boot_route_ipc}.xml` with shell built-ins and queries only the mailbox
+  holding `<string name="kind">request</string>` (and all three once a
+  minute). make_rom applies this to the official script at build time,
+  after checking its hash.
 
 ## Playback wake lock
 

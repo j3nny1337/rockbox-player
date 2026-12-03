@@ -115,9 +115,11 @@ INTENTIONAL = [
     "permission): the iPod has no microphone.",
     "Y2 only: a playback wake lock (pcm-android.c) and playback lines in the "
     "Y2's log: Android can suspend Rockbox mid track change with the screen off.",
+    "Y2 only: the power button's double press plays/pauses and triple press "
+    "skips (powerkey-android.c reads /dev/input; the iPod has its own buttons).",
     "Y2 only: volume buttons move a whole Android stream step per press "
     "(volume-steps.h; Rockbox's 1 dB step was inaudible there).",
-    "Y2 only: 32 MB memory and plugin API 276 (V2.5 used 8 MB; iPod builds have 64; 275: FM input; 276: microphone), "
+    "Y2 only: 64 MB memory and plugin API 278 (V2.5 used 8 MB; iPod builds have 64; 275: FM input; 276: microphone; 277: keep screen on; 278: 64 MB), "
     "settings_list hotkey table entry, configure/lcd-common simulator fixes "
     "for macOS, first-album-name fix in its (older) PictureFlow.",
     "Missing artist/genre picture: iPod shows Rockbox's '?' slide; the Y2 project "

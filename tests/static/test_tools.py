@@ -290,6 +290,36 @@ def test_card_sync():
             check(True, "case-insensitive collision refused")
 
 
+def test_card_sync_long_paths():
+    """A track whose path on the Y2 would pass Rockbox's 260-byte MAX_PATH
+    (Three Cheers for Sweet Revenge's track 17: 271 bytes; the cover flow
+    showed no tracks and asked to update the database) is shortened on the
+    card, with its .lrc and .jpg; short names stay as they are."""
+    with tempfile.TemporaryDirectory() as d:
+        alb = os.path.join(d, "2004", "Three Cheers for Sweet Revenge (Deluxe Edition) [2025] [093624838876]")
+        os.makedirs(alb)
+        long = ("My Chemical Romance - Three Cheers for Sweet Revenge (Deluxe Edition) - 17 - You Know What "
+                "They Do to Guys Like Us in Prison - Live for BBC Radio 1's The Lock Up , 2005")
+        for ext in (".flac", ".lrc", ".jpg"):
+            open(os.path.join(alb, long + ext), "w").write("x")
+        open(os.path.join(alb, "01 - Helena.flac"), "w").write("x")
+        mapping, renamed = card_sync.plan(d)
+        names = sorted(c.rsplit("/", 1)[1] for c in mapping)
+        short = "17 - You Know What They Do to Guys Like Us in Prison - Live for BBC Radio 1's The Lock Up , 2005"
+        eq(names, ["01 - Helena.flac", short + ".flac", short + ".jpg", short + ".lrc"],
+           "artist/album prefix dropped; track, lyrics and art keep one name")
+        check(all(card_sync.device_len(c) <= card_sync.CARD_PATH_MAX for c in mapping),
+              "every Y2 path within CARD_PATH_MAX")
+        eq(len(renamed), 3, "the three long files are reported as renamed")
+        # no track number to cut at: the end of the name goes
+        deep = os.path.join(d, "x" * 120)
+        os.makedirs(deep)
+        open(os.path.join(deep, "y" * 150 + ".flac"), "w").write("x")
+        mapping, _ = card_sync.plan(d)
+        check(all(card_sync.device_len(c) <= card_sync.CARD_PATH_MAX for c in mapping),
+              "a name without a track number is cut to fit")
+
+
 def test_device_config():
     import subprocess
     tree = subprocess.run(["zsh", "-c", f"source {REPO}/tools/env.sh; print -r -- $Y2_TREE"],
@@ -518,7 +548,7 @@ def test_y2_fm_radio():
 
 
 def test_y2_memory():
-    """The Y2 build has 32 MB (8 MB stalled playback between big tracks), and
+    """The Y2 build has 64 MB (8 MB, then 32 MB, stalled playback between big tracks), and
     its plugin API version marks plugins built for the 8 MB core as stale."""
     import re
     import subprocess
@@ -537,20 +567,20 @@ def test_y2_memory():
     conf = open(os.path.join(tree, "tools", "configure"), encoding="utf-8", errors="replace").read()
     block = conf[conf.index("   201|android)"):]
     block = block[:block.index(";;")]
-    eq(re.search(r"memory=(\d+)", block).group(1), "32", "Y2 target memory in tools/configure")
+    eq(re.search(r"memory=(\d+)", block).group(1), "64", "Y2 target memory in tools/configure")
     for b in ("build-sim",):      # build-android is reconfigured by every device build
         mk = os.path.join(tree, b, "Makefile")
         if os.path.exists(mk):
-            eq(re.search(r"^export MEMORYSIZE=(\d+)", open(mk).read(), re.M).group(1), "32",
-               f"{b} configured with 32 MB (rerun configure)")
+            eq(re.search(r"^export MEMORYSIZE=(\d+)", open(mk).read(), re.M).group(1), "64",
+               f"{b} configured with 64 MB (rerun configure)")
     api = int(re.search(r"#define PLUGIN_API_VERSION (\d+)",
                         open(os.path.join(tree, "apps", "plugin.h")).read()).group(1))
-    check(api >= 276, f"plugin API {api} >= 276 (8 MB, pre-FM-radio and pre-microphone plugins refused, not crashing)")
+    check(api >= 278, f"plugin API {api} >= 278 (8/32 MB, pre-FM-radio, pre-microphone and pre-keep-screen-on plugins refused, not crashing)")
 
 
 if __name__ == "__main__":
     for t in (test_themescale, test_fntscale_roundtrip, test_library_helpers, test_sparse, test_patch_zip,
-              test_patch_zip_add, test_card_names, test_card_sync, test_device_config, test_check_runtime,
+              test_patch_zip_add, test_card_names, test_card_sync, test_card_sync_long_paths, test_device_config, test_check_runtime,
               test_y2_settings_merge, test_y2_update_resources,
               test_y2_theme_no_scroll_hint, test_battery_percentage, test_y2_fm_radio, test_y2_memory):
         t()

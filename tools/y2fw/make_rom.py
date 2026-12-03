@@ -26,6 +26,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -79,6 +80,77 @@ FM_CUST = "/etc/fmr/mt6627_fm_cust.cfg"
 FM_DEEMPHASIS_50 = "FM_RX_DEEMPHASIS_MT6627 = 0"
 FM_DEEMPHASIS_75 = "FM_RX_DEEMPHASIS_MT6627 = 1"
 FM_PERMISSIONS = open(os.path.join(os.path.dirname(__file__), "rockbox-fm.xml"), "rb").read()
+# MediaTek's preloadfiles.sh, which init restarted every 5 s ("oneshot"
+# misplaced in init.project.rc): ours does the same, then sleeps
+PRELOAD = "/xbin/preloadfiles.sh"
+PRELOAD_OFFICIAL_SHA256 = "957fb60dc84bf24664ca4a92b49d143328922445c4caab80de359fb4caf9b5e3"
+PRELOAD_TAIL = b"""
+# rockbox-player: stay alive. init.project.rc's "oneshot" for this service
+# sits under the "on" trigger instead of the service, so init restarted the
+# script every 5 seconds for as long as the Y2 was on (a shell, a failed
+# mkdir and property changes each time). Sleeping keeps it from exiting.
+while true; do sleep 86400; done
+"""
+# V2.5's broker helper, which the route guard runs every second: ours starts
+# Android's `content` (a Java VM each) only when a request is waiting
+BROKER = "/etc/y2_boot_route_broker.sh"
+BROKER_OFFICIAL_SHA256 = "ae81c389b30d3461d21301e37432daca2c048f48411bf9be684580f2b04c4b56"
+BROKER_POLL_OLD = b"""    poll)
+        process_usb_cleanup_request
+        process_clock_request
+        process_route_request
+        exit 0
+        ;;"""
+BROKER_POLL_NEW = b"""    poll)
+        # rockbox-player: each `content` query starts a Java VM, and the
+        # guard polls every second for as long as the Y2 is on: three VMs a
+        # second, about a third of the CPU, even with the screen off. The
+        # provider keeps each mailbox in a SharedPreferences file (written
+        # with commit(), so at once), so ask it only when a file holds a
+        # request, and every minute anyway in case that ever changes.
+        if [ "$(uptime_mod 60)" -lt 2 ]; then
+            process_usb_cleanup_request
+            process_clock_request
+            process_route_request
+            exit 0
+        fi
+        request_waiting y2_usb_cleanup_ipc && process_usb_cleanup_request
+        request_waiting y2_clock_ipc && process_clock_request
+        request_waiting y2_boot_route_ipc && process_route_request
+        exit 0
+        ;;"""
+BROKER_HELPERS = b"""
+# rockbox-player: is a request waiting in the provider's store? (shell
+# built-ins only: no process is started)
+request_waiting() {
+    WAIT_FILE="/data/data/org.rockbox/shared_prefs/$1.xml"
+    [ -r "$WAIT_FILE" ] || return 1
+    while IFS= read -r WAIT_LINE || [ -n "$WAIT_LINE" ]; do
+        case "$WAIT_LINE" in
+            *'<string name="kind">request</string>'*) return 0 ;;
+        esac
+    done < "$WAIT_FILE"
+    return 1
+}
+
+uptime_mod() {
+    read UPTIME_NOW UPTIME_REST < /proc/uptime
+    UPTIME_NOW=${UPTIME_NOW%%.*}
+    echo $((UPTIME_NOW % $1))
+}
+"""
+
+
+def fix_broker(official):
+    """V2.5's broker helper with the poll above (applied to the official
+    file at build time: the repo carries our change, not V2.5's script)."""
+    out = official.replace(BROKER_POLL_OLD, BROKER_POLL_NEW)
+    marker = b'\ncase "$ACTION" in'
+    if out == official or out.count(marker) != 1:
+        raise SystemExit(f"{BROKER}: its poll or dispatch isn't where we expect")
+    return out.replace(marker, BROKER_HELPERS + marker)
+# the power button's double/triple press reads /dev/input: the input group
+INPUT_PERMISSIONS = open(os.path.join(os.path.dirname(__file__), "rockbox-input.xml"), "rb").read()
 # Our plugins the official package has no place for: shipped as additions
 NEW_PLUGINS = [".rockbox/rocks/apps/tuner.rock",     # the guitar tuner
                ".rockbox/rocks/apps/recorder.rock"]  # the recorder
@@ -271,6 +343,15 @@ def main():
         # the receiver de-emphasis for the US
         # (75 us; MediaTek ships the Chinese 50 us)
         files["/etc/permissions/rockbox-fm.xml"] = FM_PERMISSIONS
+        files["/etc/permissions/rockbox-input.xml"] = INPUT_PERMISSIONS
+        preload = dump(raw, PRELOAD, os.path.join(work, "preload"))
+        if sha256(preload) != PRELOAD_OFFICIAL_SHA256:
+            raise SystemExit(f"{PRELOAD} isn't the script we fix: check it")
+        files[PRELOAD] = preload.rstrip(b"\n") + b"\n" + PRELOAD_TAIL
+        broker = dump(raw, BROKER, os.path.join(work, "broker"))
+        if sha256(broker) != BROKER_OFFICIAL_SHA256:
+            raise SystemExit(f"{BROKER} isn't the script we fix: check it")
+        files[BROKER] = fix_broker(broker)
         # the tuner's microphone: the helper app, checked to be what Rockbox's
         # core opens (mic-android.c) and to have the permission
         mic = open(MIC_APK, "rb").read()
@@ -295,10 +376,15 @@ def main():
         for path, data in files.items():
             local = os.path.join(work, os.path.basename(path))
             open(local, "wb").write(data)
-            exists = "File not found" not in subprocess.run(
-                [f"{E2}/debugfs", "-R", f"stat {path}", raw], capture_output=True, text=True).stderr
+            st = subprocess.run([f"{E2}/debugfs", "-R", f"stat {path}", raw],
+                                capture_output=True, text=True)
+            exists = "File not found" not in st.stderr
+            # a replaced file keeps the official one's permissions (an
+            # executable script stays executable); new files are 0644
+            m = re.search(r"Mode:\s+(0?[0-7]{3,4})", st.stdout) if exists else None
+            mode = "0100" + m.group(1)[-3:] if m else "0100644"
             cmds += ([f"rm {path}"] if exists else []) + [f"write {local} {path}",
-                     f"sif {path} mode 0100644", f"sif {path} uid 0", f"sif {path} gid 0",
+                     f"sif {path} mode {mode}", f"sif {path} uid 0", f"sif {path} gid 0",
                      *(f"sif {path} {t} {mtime}" for t in ("atime", "ctime", "mtime", "crtime")),
                      f"ea_set -f {se} {path} security.selinux"]
         # editing a folder stamps it with the current time; put the official

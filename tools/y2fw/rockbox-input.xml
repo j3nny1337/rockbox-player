@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- rockbox-player (Innioasis Y2): the input group for Rockbox, so it can
+     read the power button from /dev/input (0660 root:input) and turn a double
+     press into play/pause and a triple press into the next track
+     (firmware/target/hosted/android/powerkey-android.c). Android itself
+     keeps the power key from apps.
+
+     Same mechanism as rockbox-fm.xml: a group for the holders of a built-in
+     permission. Only a built-in permission's group survives Android's saved
+     package settings; BLUETOOTH is one Rockbox holds. The few built-in apps
+     that hold it too (dialer, FM radio, MusicFX, MediaTek security) also get
+     to read input events. -->
+<permissions>
+    <permission name="android.permission.BLUETOOTH" >
+        <group gid="input" />
+    </permission>
+</permissions>

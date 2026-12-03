@@ -1,5 +1,38 @@
 # Changelog
 
+## v1.6 — 2026-12-03 — power button, battery life, 64 MB, playback fixes (plugin API 278)
+
+- Y2: the power button: pressed twice quickly, play/pause; three times, the
+  next track; with the screen on or off (Android still turns the screen on
+  and off with each press). Read from the kernel's input device next to
+  Android (powerkey-android.c); the package gives Rockbox the input group
+  (/system/etc/permissions/rockbox-input.xml).
+- Tuner: the screen stays on while it's open (a screen wake lock shared with
+  the lyrics view; released when any plugin exits); it no longer comes back
+  black after the screen was off (it redraws when the screen returns). The
+  recorder redraws then too, and ignores the power button's play/pause.
+- Plugin API 277 (keep_screen_on for plugins).
+- Cover flow: an album with a track whose path is longer than Rockbox's
+  260-byte limit opened to the "update the database" prompt, again and
+  again (Three Cheers for Sweet Revenge: track 17's path on the Y2 was 271
+  bytes). The card copy now shortens such names on the card (dropping the
+  "Artist - Album - " the folder already says, with the .lrc/.jpg), and the
+  cover flow skips a track it can't read instead of losing the whole list.
+- Y2: 64 MB for Rockbox (was 32): 20-36 MB FLACs filled the playback buffer
+  with one track. Plugin API 278 (plugins are built for the memory size).
+- Playback: an album could stop at a track change with no art and no sound
+  (Slayyyter, BEAT UP CHANEL$ -> CANNIBALISM!; Joni Mitchell, Carey -> Blue):
+  the next track's album art got no room in the full buffer, and art loads
+  before audio, so the track never got its audio. The track that has to play
+  now goes on without its art. Track loading logs to the Y2 log.
+- Y2 battery: V2.5's boot-route broker ran Android's `content` command (a Java
+  VM each time) three times a second for as long as the Y2 was on: about a
+  third of the CPU, screen on or off. It now reads the request files first
+  and asks only when a request is waiting (and once a minute anyway).
+- Y2 battery: MediaTek's preloadfiles.sh was restarted by Android every 5 s
+  for as long as the Y2 was on ("oneshot" misplaced in init.project.rc); the
+  package's version does the same work and then sleeps.
+
 ## v1.5 — 2026-12-02 — tuner, recorder, playback wake lock (plugin API 276)
 
 - Y2: guitar tuner (Home > Tuner). Listens through the Y2's microphone and
